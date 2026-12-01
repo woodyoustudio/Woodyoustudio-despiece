@@ -29,3 +29,31 @@ export function edgeTotals(pieces: Piece[], marginPct: number): EdgeTotal[] {
     withMargin: net * (1 + marginPct / 100),
   }));
 }
+
+import type { Board } from './types';
+
+export interface MaterialTotal {
+  boardId: string | null; // null = piezas sin material elegido
+  areaM2: number; // m² de pieza (suma de largo × ancho × cantidad)
+  areaWithWaste: number; // m² contando el desperdicio
+  boardsExact: number; // tableros (con decimales)
+  boardsNeeded: number; // tableros enteros, redondeando hacia arriba
+  cost: number; // tableros enteros × precio
+}
+
+/** m², tableros aproximados y coste por material. El desperdicio es un % sobre los m² de pieza. */
+export function materialTotals(pieces: Piece[], boards: Board[], wastePct: number): MaterialTotal[] {
+  const area = new Map<string | null, number>();
+  for (const p of pieces) {
+    const a = (p.length_mm * p.width_mm * p.qty) / 1_000_000;
+    area.set(p.board_id, (area.get(p.board_id) ?? 0) + a);
+  }
+  return [...area.entries()].map(([boardId, areaM2]) => {
+    const board = boards.find((b) => b.id === boardId);
+    const areaWithWaste = areaM2 * (1 + wastePct / 100);
+    const boardArea = board ? (board.length_mm * board.width_mm) / 1_000_000 : 0;
+    const boardsExact = boardArea > 0 ? areaWithWaste / boardArea : 0;
+    const boardsNeeded = Math.ceil(boardsExact - 1e-9);
+    return { boardId, areaM2, areaWithWaste, boardsExact, boardsNeeded, cost: boardsNeeded * (board?.price ?? 0) };
+  });
+}

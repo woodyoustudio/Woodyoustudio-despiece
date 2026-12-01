@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import { boards as boardsApi, edgings as edgingsApi, pieces as piecesApi, projects as projectsApi } from '../lib/store';
-import { edgeTotals, pieceEdgeMeters } from '../lib/calc';
+import { edgeTotals, materialTotals, pieceEdgeMeters } from '../lib/calc';
 import type { Board, Edging, Piece, Project } from '../lib/types';
 import { NumInput, TextInput } from './fields';
 
-const fmtM = (n: number) => n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmt = (n: number) => n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtM = fmt;
 
 const EDGE_SIDES: ['edge_l1' | 'edge_l2' | 'edge_w1' | 'edge_w2', string][] = [
   ['edge_l1', 'Largo 1'],
@@ -62,6 +63,9 @@ export function ProjectView({ id }: { id: string }) {
 
   const totalPieces = list.reduce((n, p) => n + p.qty, 0);
   const totals = edgeTotals(list, project.edge_margin_pct);
+  const mats = materialTotals(list, boards, project.waste_pct);
+  const boardsCost = mats.reduce((n, m) => n + m.cost, 0);
+  const edgeCost = totals.reduce((n, t) => n + t.withMargin * (edgings.find((g) => g.id === t.edgingId)?.price_per_m ?? 0), 0);
 
   return (
     <>
@@ -72,7 +76,10 @@ export function ProjectView({ id }: { id: string }) {
           <TextInput label="Cliente" allowEmpty value={project.client} onSave={(v) => run(() => projectsApi.update(id, { client: v }))} />
           <TextInput label="Fecha" type="date" value={project.project_date} onSave={(v) => run(() => projectsApi.update(id, { project_date: v }))} />
         </div>
-        <NumInput label="Sobrante de canto (%)" value={project.edge_margin_pct} onSave={(n) => run(() => projectsApi.update(id, { edge_margin_pct: n }))} />
+        <div class="row">
+          <NumInput label="Desperdicio de tablero (%)" value={project.waste_pct} onSave={(n) => run(() => projectsApi.update(id, { waste_pct: n }))} />
+          <NumInput label="Sobrante de canto (%)" value={project.edge_margin_pct} onSave={(n) => run(() => projectsApi.update(id, { edge_margin_pct: n }))} />
+        </div>
       </div>
 
       <h2>Piezas <span class="muted">({totalPieces} en total)</span></h2>
@@ -126,24 +133,53 @@ export function ProjectView({ id }: { id: string }) {
       ))}
       <button class="primary" onClick={addPiece}>+ Añadir pieza</button>
 
-      <h2>Cantos</h2>
-      {totals.length === 0 && <p class="muted">Ninguna pieza lleva canto.</p>}
-      {totals.length > 0 && (
-        <div class="card">
-          <table class="sum">
-            <thead><tr><th>Canto</th><th>Exacto</th><th>Con {project.edge_margin_pct}% extra</th></tr></thead>
-            <tbody>
-              {totals.map((t) => (
-                <tr key={t.edgingId ?? 'none'}>
-                  <td>{t.edgingId ? (edgings.find((g) => g.id === t.edgingId)?.name ?? '—') : <span class="error">Sin tipo elegido</span>}</td>
-                  <td>{fmtM(t.net)} m</td>
-                  <td><strong>{fmtM(t.withMargin)} m</strong></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <h2>Resultado</h2>
+      <div class="card">
+        <p class="sub2">Material</p>
+        {mats.length === 0 && <p class="muted">Añade piezas para ver el resultado.</p>}
+        {mats.map((m) => {
+          const b = boards.find((x) => x.id === m.boardId);
+          return (
+            <div class="res" key={m.boardId ?? 'none'}>
+              {b ? (
+                <>
+                  <strong>{boardLabel(b)}</strong>
+                  <div class="kv"><span>Piezas</span><span>{fmt(m.areaM2)} m²</span></div>
+                  <div class="kv"><span>Con {project.waste_pct}% de desperdicio</span><span>{fmt(m.areaWithWaste)} m²</span></div>
+                  <div class="kv"><span>Tableros ({b.length_mm}×{b.width_mm})</span><span><strong>{m.boardsNeeded}</strong> ({fmt(m.boardsExact)})</span></div>
+                  <div class="kv"><span>Coste ({fmt(b.price)} € / tablero)</span><span><strong>{fmt(m.cost)} €</strong></span></div>
+                </>
+              ) : (
+                <>
+                  <strong class="error">Sin material elegido</strong>
+                  <div class="kv"><span>Piezas</span><span>{fmt(m.areaM2)} m²</span></div>
+                </>
+              )}
+            </div>
+          );
+        })}
+
+        <p class="sub2">Cantos</p>
+        {totals.length === 0 && <p class="muted">Ninguna pieza lleva canto.</p>}
+        {totals.map((t) => {
+          const g = edgings.find((x) => x.id === t.edgingId);
+          return (
+            <div class="res" key={t.edgingId ?? 'none'}>
+              {g ? <strong>{g.name}</strong> : <strong class="error">Sin tipo de canto elegido</strong>}
+              <div class="kv"><span>Exacto</span><span>{fmt(t.net)} m</span></div>
+              <div class="kv"><span>Con {project.edge_margin_pct}% de sobrante</span><span><strong>{fmt(t.withMargin)} m</strong></span></div>
+              {g && <div class="kv"><span>Coste ({fmt(g.price_per_m)} € / m)</span><span><strong>{fmt(t.withMargin * g.price_per_m)} €</strong></span></div>}
+            </div>
+          );
+        })}
+
+        <div class="total">
+          <div class="kv"><span>Tableros</span><span>{fmt(boardsCost)} €</span></div>
+          <div class="kv"><span>Cantos</span><span>{fmt(edgeCost)} €</span></div>
+          <div class="kv big"><span>Total material (sin IVA)</span><span>{fmt(boardsCost + edgeCost)} €</span></div>
         </div>
-      )}
+        <p class="muted">Número de tableros aproximado: calculado por superficie, sin colocar las piezas.</p>
+      </div>
 
       <button class="danger wide" onClick={() => confirm(`¿Borrar el despiece «${project.name}» y todas sus piezas?`) &&
         run(async () => { await projectsApi.remove(id); location.hash = '#/'; })}>
