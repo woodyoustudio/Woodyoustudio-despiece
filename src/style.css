@@ -65,7 +65,14 @@ table.sum td { padding:8px 8px 0 0; }
   .ptable { font-size:11px; }
   .ptable tr { break-inside:avoid; }
 }
-svg.cut { width:100%; height:auto; display:block; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+svg.cut { width:100%; height:auto; display:block; max-width:460px; margin:0 auto; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 .diag-title { margin:0 0 8px; }
 .diag { margin:14px 0; break-inside:avoid; }
 @media print { h3.newpage { break-before:page; } }
+
+.diags { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:14px; }
+.diags .diag { margin:0; }
+@media print {
+  .diags { grid-template-columns:1fr 1fr; gap:10mm; }
+  svg.cut { max-width:none; }
+}

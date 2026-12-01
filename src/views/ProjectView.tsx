@@ -197,18 +197,20 @@ export function ProjectView({ id }: { id: string }) {
         <p class="error" key={u.num}>Pieza {u.num}{u.name ? ` (${u.name})` : ''}: {u.reason}. No se ha colocado.</p>
       ))}
       {opt.layouts.length === 0 && <p class="muted">Añade piezas con material para ver los tableros.</p>}
-      {opt.layouts.map((l) => {
-        const b = boards.find((x) => x.id === l.boardId)!;
-        return (
-          <div class="card" key={`${l.boardId}-${l.index}`}>
-            <p class="diag-title"><strong>{boardLabel(b)} · tablero {l.index}</strong>
-              <span class="muted"> · {l.placements.length} piezas · aprovechado {Math.round(l.utilization * 100)} %</span></p>
-            <CutDiagram board={b} layout={l} trim={project.trim_mm} uid={`${l.boardId}-${l.index}`} />
-          </div>
-        );
-      })}
+      <div class="diags">
+        {opt.layouts.map((l) => {
+          const b = boards.find((x) => x.id === l.boardId)!;
+          return (
+            <div class="card diag" key={`${l.boardId}-${l.index}`}>
+              <p class="diag-title"><strong>{boardLabel(b)} · tablero {l.index}</strong><br />
+                <span class="muted">{l.placements.length} piezas · aprovechado {Math.round(l.utilization * 100)} %</span></p>
+              <CutDiagram board={b} layout={l} trim={project.trim_mm} uid={`${l.boardId}-${l.index}`} />
+            </div>
+          );
+        })}
+      </div>
       {opt.layouts.length > 0 && (
-        <p class="muted">Las líneas onduladas son la veta (a lo largo del tablero). Las piezas lisas no llevan veta; ↻ = girada. El número es el de la pieza en la lista. La línea de puntos marca el refilado.</p>
+        <p class="muted">El tablero se dibuja en vertical y las líneas onduladas son la veta (a lo largo del tablero, de arriba abajo). Las piezas lisas no llevan veta; ↻ = girada. El número es el de la pieza en la lista. La línea de puntos marca el refilado.</p>
       )}
 
       <button class="danger wide" onClick={() => confirm(`¿Borrar el despiece «${project.name}» y todas sus piezas?`) &&

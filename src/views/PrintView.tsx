@@ -130,17 +130,19 @@ export function PrintView({ id }: { id: string }) {
         <p class="error" key={u.num}>Pieza {u.num}{u.name ? ` (${u.name})` : ''}: {u.reason}. No se ha colocado.</p>
       ))}
       {opt.layouts.length > 0 && <h3 class="newpage">Cortes por tablero</h3>}
-      {opt.layouts.map((l) => {
-        const b = boards.find((x) => x.id === l.boardId)!;
-        return (
-          <div class="diag" key={`${l.boardId}-${l.index}`}>
-            <p class="diag-title"><strong>{b.material} {b.thickness_mm} mm · tablero {l.index}</strong>
-              <span class="legend"> · {b.length_mm}×{b.width_mm} · {l.placements.length} piezas · aprovechado {Math.round(l.utilization * 100)} %</span></p>
-            <CutDiagram board={b} layout={l} trim={project.trim_mm} uid={`p-${l.boardId}-${l.index}`} />
-          </div>
-        );
-      })}
-      {opt.layouts.length > 0 && <p class="legend">Líneas onduladas = veta (a lo largo del tablero). Piezas lisas = sin veta. ↻ = pieza girada. El número es el de la tabla de piezas. Línea de puntos = refilado.</p>}
+      <div class="diags">
+        {opt.layouts.map((l) => {
+          const b = boards.find((x) => x.id === l.boardId)!;
+          return (
+            <div class="diag" key={`${l.boardId}-${l.index}`}>
+              <p class="diag-title"><strong>{b.material} {b.thickness_mm} mm · tablero {l.index}</strong><br />
+                <span class="legend">{b.length_mm}×{b.width_mm} · {l.placements.length} piezas · aprovechado {Math.round(l.utilization * 100)} %</span></p>
+              <CutDiagram board={b} layout={l} trim={project.trim_mm} uid={`p-${l.boardId}-${l.index}`} />
+            </div>
+          );
+        })}
+      </div>
+      {opt.layouts.length > 0 && <p class="legend">Tablero en vertical; líneas onduladas = veta (a lo largo del tablero, de arriba abajo). Piezas lisas = sin veta. ↻ = pieza girada. El número es el de la tabla de piezas. Línea de puntos = refilado.</p>}
     </div>
   );
 }
