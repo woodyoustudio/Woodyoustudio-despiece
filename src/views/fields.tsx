@@ -19,10 +19,10 @@ export function NumInput(props: { value: number; onSave: (n: number) => void; la
   );
 }
 
-export function TextInput(props: { value: string; onSave: (s: string) => void; label: string; allowEmpty?: boolean; type?: 'text' | 'date' }) {
+export function TextInput(props: { value: string; onSave: (s: string) => void; label: string; allowEmpty?: boolean; type?: string }) {
   return (
     <label class="field">{props.label}
-      <input type={props.type ?? 'text'} defaultValue={props.value}
+      <input {...({ type: props.type ?? 'text' } as object)} defaultValue={props.value}
         onBlur={(e) => {
           const el = e.target as HTMLInputElement;
           const s = el.value.trim();
