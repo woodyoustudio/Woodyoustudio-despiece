@@ -1,0 +1,9 @@
+{
+  "name": "Despiece Woodyou Studio",
+  "short_name": "Despiece",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2f2a24",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
