@@ -42,3 +42,26 @@ table.sum td { padding:8px 8px 0 0; }
 .total { margin-top:18px; padding-top:10px; border-top:2px solid var(--ink); }
 .kv.big { font-size:19px; padding-top:8px; }
 .kv.big span:first-child { color:var(--ink); }
+.barrow { display:flex; justify-content:space-between; align-items:center; }
+.btnlink { display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); text-decoration:none; }
+.print { background:#fff; padding:16px; border-radius:10px; margin-top:12px; }
+.print .bar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+.print .bar .primary { width:auto; margin:0; }
+.print h1 { font-size:24px; margin:0 0 4px; } .print h3 { font-size:15px; margin:20px 0 6px; }
+.print .meta { margin:0 0 8px; color:var(--muted); font-size:14px; }
+.ptable { width:100%; border-collapse:collapse; font-size:13px; }
+.ptable th, .ptable td { border-bottom:1px solid var(--line); padding:6px 6px 6px 0; text-align:left; vertical-align:top; }
+.ptable th { font-size:11px; color:var(--muted); text-transform:uppercase; }
+.ptable .r { text-align:right; }
+.print .legend { font-size:11px; color:var(--muted); margin:6px 0 0; }
+.print .grand { margin-top:18px; font-size:15px; }
+.print { overflow-x:auto; }
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body { background:#fff; }
+  .noprint { display:none !important; }
+  .shell { max-width:none; padding:0; }
+  .print { padding:0; margin:0; border-radius:0; overflow:visible; }
+  .ptable { font-size:11px; }
+  .ptable tr { break-inside:avoid; }
+}

@@ -5,6 +5,7 @@ import { Login } from './views/Login';
 import { Materials } from './views/Materials';
 import { Projects } from './views/Projects';
 import { ProjectView } from './views/ProjectView';
+import { PrintView } from './views/PrintView';
 
 function useHash() {
   const [hash, setHash] = useState(location.hash || '#/');
@@ -33,8 +34,11 @@ export function App() {
   if (!ready) return <p class="center muted">Cargando…</p>;
   if (!session) return <Login />;
 
-  const project = hash.match(/^#\/p\/(.+)$/);
+  const print = hash.match(/^#\/p\/([^/]+)\/imprimir$/);
+  const project = hash.match(/^#\/p\/([^/]+)$/);
   const inMaterials = hash.startsWith('#/materiales');
+
+  if (print) return <div class="shell"><PrintView id={print[1]} /></div>;
 
   return (
     <div class="shell">

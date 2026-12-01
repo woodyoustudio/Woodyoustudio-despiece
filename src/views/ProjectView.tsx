@@ -69,7 +69,10 @@ export function ProjectView({ id }: { id: string }) {
 
   return (
     <>
-      <a class="back" href="#/">← Mis despieces</a>
+      <div class="barrow">
+        <a class="back" href="#/">← Mis despieces</a>
+        <a class="btnlink" href={`#/p/${id}/imprimir`}>Imprimir / PDF</a>
+      </div>
       <div class="card">
         <TextInput label="Nombre del proyecto" value={project.name} onSave={(v) => run(() => projectsApi.update(id, { name: v }))} />
         <div class="row">
