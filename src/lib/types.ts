@@ -20,7 +20,8 @@ export interface Project {
   project_date: string; // AAAA-MM-DD
   waste_pct: number;
   edge_margin_pct: number;
-  kerf_mm: number; // grosor del disco de corte (para la optimización futura)
+  kerf_mm: number; // grosor del disco de corte
+  trim_mm: number; // refilado de cada borde del tablero
   created_at: string;
   updated_at: string;
 }

@@ -65,3 +65,7 @@ table.sum td { padding:8px 8px 0 0; }
   .ptable { font-size:11px; }
   .ptable tr { break-inside:avoid; }
 }
+svg.cut { width:100%; height:auto; display:block; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+.diag-title { margin:0 0 8px; }
+.diag { margin:14px 0; break-inside:avoid; }
+@media print { h3.newpage { break-before:page; } }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { boards as boardsApi, edgings as edgingsApi, pieces as piecesApi, projects as projectsApi } from '../lib/store';
 import { edgeTotals, materialTotals, pieceEdgeMeters } from '../lib/calc';
+import { optimize } from '../lib/optimizer';
+import { CutDiagram } from './CutDiagram';
 import type { Board, Edging, Piece, Project } from '../lib/types';
 
 const fmt = (n: number) => n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -37,7 +39,9 @@ export function PrintView({ id }: { id: string }) {
 
   // Piezas ordenadas por material para llevarlas al taller o a la tienda.
   const sorted = [...pieces].sort((a, b) => boardName(a.board_id).localeCompare(boardName(b.board_id)) || a.position - b.position);
-  const mats = materialTotals(pieces, boards, project.waste_pct);
+  const opt = optimize(pieces, boards, { kerf: project.kerf_mm, trim: project.trim_mm });
+  const mats = materialTotals(pieces, boards, project.waste_pct, opt.countByBoard);
+  const numOf = new Map(pieces.map((p, i) => [p.id, i + 1]));
   const edges = edgeTotals(pieces, project.edge_margin_pct);
   const priceOf = (eid: string | null) => edgings.find((g) => g.id === eid)?.price_per_m ?? 0;
   const boardsCost = mats.reduce((n, m) => n + m.cost, 0);
@@ -59,12 +63,12 @@ export function PrintView({ id }: { id: string }) {
       <h3>Piezas</h3>
       <table class="ptable">
         <thead>
-          <tr><th>#</th><th>Pieza</th><th class="r">Largo</th><th class="r">Ancho</th><th class="r">Ud.</th><th>Material</th><th>Veta</th><th>Cantos</th><th>Tipo canto</th></tr>
+          <tr><th>N.º</th><th>Pieza</th><th class="r">Largo</th><th class="r">Ancho</th><th class="r">Ud.</th><th>Material</th><th>Veta</th><th>Cantos</th><th>Tipo canto</th></tr>
         </thead>
         <tbody>
           {sorted.map((p, i) => (
             <tr key={p.id}>
-              <td>{i + 1}</td>
+              <td>{numOf.get(p.id)}</td>
               <td>{p.name || '—'}</td>
               <td class="r">{num(p.length_mm)}</td>
               <td class="r">{num(p.width_mm)}</td>
@@ -120,7 +124,23 @@ export function PrintView({ id }: { id: string }) {
       <p class="grand">
         Tableros {fmt(boardsCost)} € + cantos {fmt(edgeCost)} € = <strong>Total material {fmt(boardsCost + edgeCost)} € (sin IVA)</strong>
       </p>
-      <p class="legend">Número de tableros aproximado, calculado por superficie.</p>
+      <p class="legend">Tableros calculados colocando las piezas (disco {project.kerf_mm} mm, refilado {project.trim_mm} mm por lado).</p>
+
+      {opt.unplaced.map((u) => (
+        <p class="error" key={u.num}>Pieza {u.num}{u.name ? ` (${u.name})` : ''}: {u.reason}. No se ha colocado.</p>
+      ))}
+      {opt.layouts.length > 0 && <h3 class="newpage">Cortes por tablero</h3>}
+      {opt.layouts.map((l) => {
+        const b = boards.find((x) => x.id === l.boardId)!;
+        return (
+          <div class="diag" key={`${l.boardId}-${l.index}`}>
+            <p class="diag-title"><strong>{b.material} {b.thickness_mm} mm · tablero {l.index}</strong>
+              <span class="legend"> · {b.length_mm}×{b.width_mm} · {l.placements.length} piezas · aprovechado {Math.round(l.utilization * 100)} %</span></p>
+            <CutDiagram board={b} layout={l} trim={project.trim_mm} uid={`p-${l.boardId}-${l.index}`} />
+          </div>
+        );
+      })}
+      {opt.layouts.length > 0 && <p class="legend">Líneas onduladas = veta (a lo largo del tablero). Piezas lisas = sin veta. ↻ = pieza girada. El número es el de la tabla de piezas. Línea de puntos = refilado.</p>}
     </div>
   );
 }

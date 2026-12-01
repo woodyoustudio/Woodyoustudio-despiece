@@ -37,12 +37,16 @@ export interface MaterialTotal {
   areaM2: number; // m² de pieza (suma de largo × ancho × cantidad)
   areaWithWaste: number; // m² contando el desperdicio
   boardsExact: number; // tableros (con decimales)
-  boardsNeeded: number; // tableros enteros, redondeando hacia arriba
+  boardsNeeded: number; // tableros enteros: los reales si se han colocado las piezas, o la estimación
+  boardsEstimated: number; // estimación por superficie
   cost: number; // tableros enteros × precio
 }
 
 /** m², tableros aproximados y coste por material. El desperdicio es un % sobre los m² de pieza. */
-export function materialTotals(pieces: Piece[], boards: Board[], wastePct: number): MaterialTotal[] {
+export function materialTotals(
+  pieces: Piece[], boards: Board[], wastePct: number,
+  packedCounts?: Map<string, number>, // tableros reales si ya se han colocado las piezas
+): MaterialTotal[] {
   const area = new Map<string | null, number>();
   for (const p of pieces) {
     const a = (p.length_mm * p.width_mm * p.qty) / 1_000_000;
@@ -53,7 +57,8 @@ export function materialTotals(pieces: Piece[], boards: Board[], wastePct: numbe
     const areaWithWaste = areaM2 * (1 + wastePct / 100);
     const boardArea = board ? (board.length_mm * board.width_mm) / 1_000_000 : 0;
     const boardsExact = boardArea > 0 ? areaWithWaste / boardArea : 0;
-    const boardsNeeded = Math.ceil(boardsExact - 1e-9);
-    return { boardId, areaM2, areaWithWaste, boardsExact, boardsNeeded, cost: boardsNeeded * (board?.price ?? 0) };
+    const estimated = Math.ceil(boardsExact - 1e-9);
+    const boardsNeeded = (boardId && packedCounts?.get(boardId)) || estimated;
+    return { boardId, areaM2, areaWithWaste, boardsExact, boardsNeeded, boardsEstimated: estimated, cost: boardsNeeded * (board?.price ?? 0) };
   });
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { boards as boardsApi, edgings as edgingsApi, pieces as piecesApi, projects as projectsApi } from '../lib/store';
 import { edgeTotals, materialTotals, pieceEdgeMeters } from '../lib/calc';
+import { optimize } from '../lib/optimizer';
+import { CutDiagram } from './CutDiagram';
 import type { Board, Edging, Piece, Project } from '../lib/types';
 import { NumInput, TextInput } from './fields';
 
@@ -63,7 +65,8 @@ export function ProjectView({ id }: { id: string }) {
 
   const totalPieces = list.reduce((n, p) => n + p.qty, 0);
   const totals = edgeTotals(list, project.edge_margin_pct);
-  const mats = materialTotals(list, boards, project.waste_pct);
+  const opt = optimize(list, boards, { kerf: project.kerf_mm, trim: project.trim_mm });
+  const mats = materialTotals(list, boards, project.waste_pct, opt.countByBoard);
   const boardsCost = mats.reduce((n, m) => n + m.cost, 0);
   const edgeCost = totals.reduce((n, t) => n + t.withMargin * (edgings.find((g) => g.id === t.edgingId)?.price_per_m ?? 0), 0);
 
@@ -82,6 +85,10 @@ export function ProjectView({ id }: { id: string }) {
         <div class="row">
           <NumInput label="Desperdicio de tablero (%)" value={project.waste_pct} onSave={(n) => run(() => projectsApi.update(id, { waste_pct: n }))} />
           <NumInput label="Sobrante de canto (%)" value={project.edge_margin_pct} onSave={(n) => run(() => projectsApi.update(id, { edge_margin_pct: n }))} />
+        </div>
+        <div class="row">
+          <NumInput label="Disco de corte (mm)" value={project.kerf_mm} onSave={(n) => run(() => projectsApi.update(id, { kerf_mm: n }))} />
+          <NumInput label="Refilado por lado (mm)" value={project.trim_mm} onSave={(n) => run(() => projectsApi.update(id, { trim_mm: n }))} />
         </div>
       </div>
 
@@ -149,7 +156,8 @@ export function ProjectView({ id }: { id: string }) {
                   <strong>{boardLabel(b)}</strong>
                   <div class="kv"><span>Piezas</span><span>{fmt(m.areaM2)} m²</span></div>
                   <div class="kv"><span>Con {project.waste_pct}% de desperdicio</span><span>{fmt(m.areaWithWaste)} m²</span></div>
-                  <div class="kv"><span>Tableros ({b.length_mm}×{b.width_mm})</span><span><strong>{m.boardsNeeded}</strong> ({fmt(m.boardsExact)})</span></div>
+                  <div class="kv"><span>Tableros ({b.length_mm}×{b.width_mm})</span><span><strong>{m.boardsNeeded}</strong></span></div>
+                  <div class="kv"><span>Estimación solo por superficie</span><span>{m.boardsEstimated}</span></div>
                   <div class="kv"><span>Coste ({fmt(b.price)} € / tablero)</span><span><strong>{fmt(m.cost)} €</strong></span></div>
                 </>
               ) : (
@@ -181,8 +189,27 @@ export function ProjectView({ id }: { id: string }) {
           <div class="kv"><span>Cantos</span><span>{fmt(edgeCost)} €</span></div>
           <div class="kv big"><span>Total material (sin IVA)</span><span>{fmt(boardsCost + edgeCost)} €</span></div>
         </div>
-        <p class="muted">Número de tableros aproximado: calculado por superficie, sin colocar las piezas.</p>
+        <p class="muted">Tableros calculados colocando las piezas (disco {project.kerf_mm} mm, refilado {project.trim_mm} mm por lado). El desperdicio (%) solo se usa en la estimación por superficie.</p>
       </div>
+
+      <h2>Cortes por tablero</h2>
+      {opt.unplaced.map((u) => (
+        <p class="error" key={u.num}>Pieza {u.num}{u.name ? ` (${u.name})` : ''}: {u.reason}. No se ha colocado.</p>
+      ))}
+      {opt.layouts.length === 0 && <p class="muted">Añade piezas con material para ver los tableros.</p>}
+      {opt.layouts.map((l) => {
+        const b = boards.find((x) => x.id === l.boardId)!;
+        return (
+          <div class="card" key={`${l.boardId}-${l.index}`}>
+            <p class="diag-title"><strong>{boardLabel(b)} · tablero {l.index}</strong>
+              <span class="muted"> · {l.placements.length} piezas · aprovechado {Math.round(l.utilization * 100)} %</span></p>
+            <CutDiagram board={b} layout={l} trim={project.trim_mm} uid={`${l.boardId}-${l.index}`} />
+          </div>
+        );
+      })}
+      {opt.layouts.length > 0 && (
+        <p class="muted">Las líneas onduladas son la veta (a lo largo del tablero). Las piezas lisas no llevan veta; ↻ = girada. El número es el de la pieza en la lista. La línea de puntos marca el refilado.</p>
+      )}
 
       <button class="danger wide" onClick={() => confirm(`¿Borrar el despiece «${project.name}» y todas sus piezas?`) &&
         run(async () => { await projectsApi.remove(id); location.hash = '#/'; })}>
