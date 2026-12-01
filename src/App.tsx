@@ -3,10 +3,23 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
 import { Login } from './views/Login';
 import { Materials } from './views/Materials';
+import { Projects } from './views/Projects';
+import { ProjectView } from './views/ProjectView';
+
+function useHash() {
+  const [hash, setHash] = useState(location.hash || '#/');
+  useEffect(() => {
+    const on = () => { setHash(location.hash || '#/'); window.scrollTo(0, 0); };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return hash;
+}
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
+  const hash = useHash();
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -20,14 +33,21 @@ export function App() {
   if (!ready) return <p class="center muted">Cargando…</p>;
   if (!session) return <Login />;
 
+  const project = hash.match(/^#\/p\/(.+)$/);
+  const inMaterials = hash.startsWith('#/materiales');
+
   return (
     <div class="shell">
       <header class="top">
         <strong>Despiece · Woodyou Studio</strong>
         <button class="link" onClick={() => supabase.auth.signOut()}>Salir</button>
       </header>
+      <nav class="tabs">
+        <a href="#/" class={!inMaterials ? 'on' : ''}>Despieces</a>
+        <a href="#/materiales" class={inMaterials ? 'on' : ''}>Materiales</a>
+      </nav>
       <main>
-        <Materials />
+        {inMaterials ? <Materials /> : project ? <ProjectView id={project[1]} /> : <Projects />}
       </main>
     </div>
   );

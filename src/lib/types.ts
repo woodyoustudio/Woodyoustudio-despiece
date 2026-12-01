@@ -12,3 +12,32 @@ export interface Edging {
   name: string;
   price_per_m: number; // € por metro lineal, sin IVA
 }
+
+export interface Project {
+  id: string;
+  name: string;
+  client: string;
+  project_date: string; // AAAA-MM-DD
+  waste_pct: number;
+  edge_margin_pct: number;
+  kerf_mm: number; // grosor del disco de corte (para la optimización futura)
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Piece {
+  id: string;
+  project_id: string;
+  position: number;
+  name: string;
+  length_mm: number;
+  width_mm: number;
+  qty: number;
+  board_id: string | null;
+  grain: boolean; // true = lleva veta (no se puede girar)
+  edge_l1: boolean;
+  edge_l2: boolean;
+  edge_w1: boolean;
+  edge_w2: boolean;
+  edging_id: string | null;
+}

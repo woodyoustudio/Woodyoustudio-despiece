@@ -1,32 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { boards as boardsApi, edgings as edgingsApi } from '../lib/store';
 import type { Board, Edging } from '../lib/types';
-
-const num = (v: string) => (v === '' ? 0 : Number(v.replace(',', '.')));
-
-function NumInput(props: { value: number; onSave: (n: number) => void; step?: string; label: string }) {
-  return (
-    <label class="field">{props.label}
-      <input type="text" inputMode="decimal" defaultValue={String(props.value)}
-        onBlur={(e) => {
-          const n = num((e.target as HTMLInputElement).value);
-          if (!Number.isNaN(n) && n !== props.value) props.onSave(n);
-        }} />
-    </label>
-  );
-}
-
-function TextInput(props: { value: string; onSave: (s: string) => void; label: string }) {
-  return (
-    <label class="field">{props.label}
-      <input type="text" defaultValue={props.value}
-        onBlur={(e) => {
-          const s = (e.target as HTMLInputElement).value.trim();
-          if (s && s !== props.value) props.onSave(s);
-        }} />
-    </label>
-  );
-}
+import { NumInput, TextInput } from './fields';
 
 export function Materials() {
   const [boards, setBoards] = useState<Board[]>([]);
@@ -57,9 +32,9 @@ export function Materials() {
         <div class="card" key={b.id}>
           <TextInput label="Material" value={b.material} onSave={(v) => run(() => boardsApi.update(b.id, { material: v }))} />
           <div class="row">
-            <NumInput label="Grosor" value={b.thickness_mm} onSave={(n) => run(() => boardsApi.update(b.id, { thickness_mm: n }))} />
-            <NumInput label="Largo" value={b.length_mm} onSave={(n) => run(() => boardsApi.update(b.id, { length_mm: n }))} />
-            <NumInput label="Ancho" value={b.width_mm} onSave={(n) => run(() => boardsApi.update(b.id, { width_mm: n }))} />
+            <NumInput min={0.1} label="Grosor" value={b.thickness_mm} onSave={(n) => run(() => boardsApi.update(b.id, { thickness_mm: n }))} />
+            <NumInput min={1} label="Largo" value={b.length_mm} onSave={(n) => run(() => boardsApi.update(b.id, { length_mm: n }))} />
+            <NumInput min={1} label="Ancho" value={b.width_mm} onSave={(n) => run(() => boardsApi.update(b.id, { width_mm: n }))} />
             <NumInput label="Precio €" value={b.price} onSave={(n) => run(() => boardsApi.update(b.id, { price: n }))} />
           </div>
           <button class="danger" onClick={() => confirm(`¿Borrar ${b.material} ${b.thickness_mm} mm?`) && run(() => boardsApi.remove(b.id))}>Borrar</button>
