@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'preact/hooks';
-import { boards as boardsApi, pieces as piecesApi, projects as projectsApi } from '../lib/store';
-import type { Board, Piece, Project } from '../lib/types';
+import { boards as boardsApi, edgings as edgingsApi, pieces as piecesApi, projects as projectsApi } from '../lib/store';
+import { edgeTotals, pieceEdgeMeters } from '../lib/calc';
+import type { Board, Edging, Piece, Project } from '../lib/types';
 import { NumInput, TextInput } from './fields';
+
+const fmtM = (n: number) => n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const EDGE_SIDES: ['edge_l1' | 'edge_l2' | 'edge_w1' | 'edge_w2', string][] = [
+  ['edge_l1', 'Largo 1'],
+  ['edge_l2', 'Largo 2'],
+  ['edge_w1', 'Corto 1'],
+  ['edge_w2', 'Corto 2'],
+];
 
 export const boardLabel = (b: Board) => `${b.material} ${b.thickness_mm} mm`;
 
@@ -9,13 +19,14 @@ export function ProjectView({ id }: { id: string }) {
   const [project, setProject] = useState<Project | null>(null);
   const [list, setList] = useState<Piece[]>([]);
   const [boards, setBoards] = useState<Board[]>([]);
+  const [edgings, setEdgings] = useState<Edging[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
   async function reload() {
     try {
-      const [p, pcs, bs] = await Promise.all([projectsApi.get(id), piecesApi.list(id), boardsApi.list()]);
-      setProject(p); setList(pcs); setBoards(bs); setError('');
+      const [p, pcs, bs, eds] = await Promise.all([projectsApi.get(id), piecesApi.list(id), boardsApi.list(), edgingsApi.list()]);
+      setProject(p); setList(pcs); setBoards(bs); setEdgings(eds); setError('');
     } catch (e) { setError((e as Error).message); }
     setLoading(false);
   }
@@ -37,6 +48,7 @@ export function ProjectView({ id }: { id: string }) {
       width_mm: last?.width_mm ?? 300,
       qty: 1,
       board_id: last?.board_id ?? boards[0]?.id ?? null,
+      edging_id: last?.edging_id ?? edgings[0]?.id ?? null,
     });
   });
 
@@ -49,6 +61,7 @@ export function ProjectView({ id }: { id: string }) {
   if (!project) return <p class="error">{error || 'No se encuentra el despiece.'}</p>;
 
   const totalPieces = list.reduce((n, p) => n + p.qty, 0);
+  const totals = edgeTotals(list, project.edge_margin_pct);
 
   return (
     <>
@@ -59,6 +72,7 @@ export function ProjectView({ id }: { id: string }) {
           <TextInput label="Cliente" allowEmpty value={project.client} onSave={(v) => run(() => projectsApi.update(id, { client: v }))} />
           <TextInput label="Fecha" type="date" value={project.project_date} onSave={(v) => run(() => projectsApi.update(id, { project_date: v }))} />
         </div>
+        <NumInput label="Sobrante de canto (%)" value={project.edge_margin_pct} onSave={(n) => run(() => projectsApi.update(id, { edge_margin_pct: n }))} />
       </div>
 
       <h2>Piezas <span class="muted">({totalPieces} en total)</span></h2>
@@ -84,6 +98,26 @@ export function ProjectView({ id }: { id: string }) {
             <input type="checkbox" checked={pc.grain} onChange={(e) => upd(pc, { grain: (e.target as HTMLInputElement).checked })} />
             Lleva veta (no se puede girar)
           </label>
+          <p class="muted sub">Cantos (marca los lados que llevan canto)</p>
+          <div class="edges">
+            {EDGE_SIDES.map(([key, label]) => (
+              <label class="check" key={key}>
+                <input type="checkbox" checked={pc[key]} onChange={(e) => upd(pc, { [key]: (e.target as HTMLInputElement).checked })} />
+                {label}
+              </label>
+            ))}
+          </div>
+          {pieceEdgeMeters(pc) > 0 && (
+            <label class="field">Tipo de canto
+              <select value={pc.edging_id ?? ''} onChange={(e) => upd(pc, { edging_id: (e.target as HTMLSelectElement).value || null })}>
+                <option value="">— Elige el canto —</option>
+                {edgings.map((g) => <option value={g.id} key={g.id}>{g.name}</option>)}
+              </select>
+            </label>
+          )}
+          {pieceEdgeMeters(pc) > 0 && (
+            <p class="muted">Canto de esta pieza: {fmtM(pieceEdgeMeters(pc) * pc.qty)} m{pc.qty > 1 ? ` (${pc.qty} uds.)` : ''}</p>
+          )}
           <div class="actions">
             <button onClick={() => duplicatePiece(pc)}>Duplicar</button>
             <button class="danger" onClick={() => confirm('¿Borrar esta pieza?') && run(() => piecesApi.remove(pc.id, id))}>Borrar</button>
@@ -91,6 +125,25 @@ export function ProjectView({ id }: { id: string }) {
         </div>
       ))}
       <button class="primary" onClick={addPiece}>+ Añadir pieza</button>
+
+      <h2>Cantos</h2>
+      {totals.length === 0 && <p class="muted">Ninguna pieza lleva canto.</p>}
+      {totals.length > 0 && (
+        <div class="card">
+          <table class="sum">
+            <thead><tr><th>Canto</th><th>Exacto</th><th>Con {project.edge_margin_pct}% extra</th></tr></thead>
+            <tbody>
+              {totals.map((t) => (
+                <tr key={t.edgingId ?? 'none'}>
+                  <td>{t.edgingId ? (edgings.find((g) => g.id === t.edgingId)?.name ?? '—') : <span class="error">Sin tipo elegido</span>}</td>
+                  <td>{fmtM(t.net)} m</td>
+                  <td><strong>{fmtM(t.withMargin)} m</strong></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <button class="danger wide" onClick={() => confirm(`¿Borrar el despiece «${project.name}» y todas sus piezas?`) &&
         run(async () => { await projectsApi.remove(id); location.hash = '#/'; })}>

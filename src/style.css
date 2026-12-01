@@ -30,3 +30,8 @@ select { font:inherit; font-size:16px; color:var(--ink); padding:12px; border:1p
 .actions button { flex:1; }
 .piece-head { margin-bottom:6px; }
 button.wide { width:100%; margin-top:32px; border-color:var(--danger); }
+.edges { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
+.sub { margin:10px 0 0; }
+table.sum { width:100%; border-collapse:collapse; font-size:15px; }
+table.sum th { text-align:left; font-weight:normal; color:var(--muted); font-size:13px; padding:0 8px 6px 0; }
+table.sum td { padding:8px 8px 0 0; }
