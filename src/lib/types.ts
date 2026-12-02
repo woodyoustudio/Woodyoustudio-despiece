@@ -11,6 +11,7 @@ export interface Edging {
   id: string;
   name: string;
   price_per_m: number; // € por metro lineal, sin IVA
+  roll_length_m: number | null; // metros por rollo (para saber cuántos rollos pedir); null = no se indica
 }
 
 export interface Project {

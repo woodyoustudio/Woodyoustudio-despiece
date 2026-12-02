@@ -73,7 +73,13 @@ function buildOrder(name: string, mats: ReturnType<typeof materialTotals>, total
   });
   const edgeLines = totals.flatMap((et) => {
     const g = edgings.find((x) => x.id === et.edgingId);
-    return g ? [`- ${g.name}: ${Math.ceil(et.withMargin - 1e-9)} m`] : [];
+    if (!g) return [];
+    const m = Math.ceil(et.withMargin - 1e-9);
+    if (g.roll_length_m && g.roll_length_m > 0) {
+      const rolls = Math.ceil(et.withMargin / g.roll_length_m - 1e-9);
+      return [t(rolls === 1 ? '- {name}: {n} rollo de {len} m ({m} m)' : '- {name}: {n} rollos de {len} m ({m} m)', { name: g.name, n: rolls, len: g.roll_length_m, m })];
+    }
+    return [`- ${g.name}: ${m} m`];
   });
   if (boardLines.length) lines.push(t('Tableros:'), ...boardLines);
   if (edgeLines.length) lines.push(...(lines.length ? [''] : []), t('Cantos:'), ...edgeLines);
@@ -251,6 +257,15 @@ export function ProjectView({ id }: { id: string }) {
               <div class="kv"><span>{t('Exacto')}</span><span>{fmt(et.net)} m</span></div>
               <div class="kv"><span>{t('Con {p}% de sobrante', { p: project.edge_margin_pct })}</span><span><strong>{fmt(et.withMargin)} m</strong></span></div>
               {g && <div class="kv"><span>{t('Coste ({price} € / m)', { price: fmt(g.price_per_m) })}</span><span><strong>{fmt(et.withMargin * g.price_per_m)} €</strong></span></div>}
+              {g && g.roll_length_m && g.roll_length_m > 0 && (() => {
+                const rolls = Math.ceil(et.withMargin / g.roll_length_m - 1e-9);
+                return (
+                  <>
+                    <div class="kv"><span>{t('Rollos a pedir')}</span><span><strong>{rolls} × {g.roll_length_m} m</strong></span></div>
+                    <div class="kv"><span>{t('Coste de rollos enteros')}</span><span>{fmt(rolls * g.roll_length_m * g.price_per_m)} €</span></div>
+                  </>
+                );
+              })()}
             </div>
           );
         })}

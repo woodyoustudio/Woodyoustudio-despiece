@@ -171,5 +171,11 @@ export const ca: Record<string, string> = {
   "No cabe en el tablero respetando la veta": "No cap al tauler respectant la veta",
   "Es más grande que el tablero": "És més gran que el tauler",
   "Sin conexión: no se ha podido guardar. Sin internet la app es solo de lectura.": "Sense connexió: no s'ha pogut desar. Sense internet l'app és només de lectura.",
+  "Metros por rollo (opcional)": "Metres per rotlle (opcional)",
+  "- {name}: {n} rollo de {len} m ({m} m)": "- {name}: {n} rotlle de {len} m ({m} m)",
+  "- {name}: {n} rollos de {len} m ({m} m)": "- {name}: {n} rotlles de {len} m ({m} m)",
+  "Rollos a pedir": "Rotllos a demanar",
+  "Coste de rollos enteros": "Cost dels rotlles sencers",
+  "Rollos": "Rotllos",
   "No se pudo conectar con el servidor. Recarga la página o inténtalo en un momento.": "No s'ha pogut connectar amb el servidor. Recarrega la pàgina o torna-ho a provar d'aquí un moment."
 };

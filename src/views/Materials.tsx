@@ -53,10 +53,11 @@ export function Materials() {
             <TextInput label={t('Tipo de canto')} value={e.name} onSave={(v) => run(() => edgingsApi.update(e.id, { name: v }))} />
             <NumInput label={t('€ / metro')} value={e.price_per_m} onSave={(n) => run(() => edgingsApi.update(e.id, { price_per_m: n }))} />
           </div>
+          <NumInput label={t('Metros por rollo (opcional)')} value={e.roll_length_m ?? 0} onSave={(n) => run(() => edgingsApi.update(e.id, { roll_length_m: n > 0 ? n : null }))} />
           <button class="danger" onClick={() => confirm(t('¿Borrar {name}?', { name: e.name })) && run(() => edgingsApi.remove(e.id))}>{t('Borrar')}</button>
         </div>
       ))}
-      <button class="primary" onClick={() => run(() => edgingsApi.add({ name: t('Nuevo canto'), price_per_m: 0 }))}>
+      <button class="primary" onClick={() => run(() => edgingsApi.add({ name: t('Nuevo canto'), price_per_m: 0, roll_length_m: null }))}>
         {t('+ Añadir canto')}
       </button>
     </>

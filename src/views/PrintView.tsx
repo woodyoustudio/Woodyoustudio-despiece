@@ -120,13 +120,14 @@ export function PrintView({ id }: { id: string }) {
         <>
           <h3>{t('Cantos')}</h3>
           <table class="ptable">
-            <thead><tr><th>{t('Canto')}</th><th class="r">{t('Exacto')}</th><th class="r">{t('Con {p}%', { p: project.edge_margin_pct })}</th><th class="r">{t('Coste')}</th></tr></thead>
+            <thead><tr><th>{t('Canto')}</th><th class="r">{t('Exacto')}</th><th class="r">{t('Con {p}%', { p: project.edge_margin_pct })}</th><th class="r">{t('Rollos')}</th><th class="r">{t('Coste')}</th></tr></thead>
             <tbody>
               {edges.map((et) => (
                 <tr key={et.edgingId ?? 'none'}>
                   <td>{edgingName(et.edgingId) || t('Sin tipo elegido')}</td>
                   <td class="r">{fmt(et.net)} m</td>
                   <td class="r">{fmt(et.withMargin)} m</td>
+                  <td class="r">{(() => { const g = edgings.find((x) => x.id === et.edgingId); return g?.roll_length_m ? `${Math.ceil(et.withMargin / g.roll_length_m - 1e-9)} × ${g.roll_length_m} m` : '—'; })()}</td>
                   <td class="r">{et.edgingId ? `${fmt(et.withMargin * priceOf(et.edgingId))} €` : '—'}</td>
                 </tr>
               ))}
