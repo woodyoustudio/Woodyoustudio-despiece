@@ -131,7 +131,7 @@ export function ProjectView({ id }: { id: string }) {
   const totals = edgeTotals(list, project.edge_margin_pct);
   const opt = optimize(list, boards, { kerf: project.kerf_mm, trim: project.trim_mm });
   const mats = materialTotals(list, boards, project.waste_pct, opt.countByBoard);
-  const formatGroups = compareFormats(list, boards, { kerf: project.kerf_mm, trim: project.trim_mm });
+  const formatGroups = compareFormats(list, boards, { kerf: project.kerf_mm, trim: project.trim_mm, discountPct: project.discount_pct });
   const orderText = buildOrder(project.name, mats, totals, boards, edgings);
   const boardsCost = mats.reduce((n, m) => n + m.cost, 0);
   const edgeCost = totals.reduce((n, t) => n + t.withMargin * (edgings.find((g) => g.id === t.edgingId)?.price_per_m ?? 0), 0);
@@ -159,6 +159,7 @@ export function ProjectView({ id }: { id: string }) {
           <NumInput label="Disco de corte (mm)" value={project.kerf_mm} onSave={(n) => run(() => projectsApi.update(id, { kerf_mm: n }))} />
           <NumInput label="Refilado por lado (mm)" value={project.trim_mm} onSave={(n) => run(() => projectsApi.update(id, { trim_mm: n }))} />
         </div>
+        <NumInput max={99.9} label="Descuento sobre tarifa (%)" value={project.discount_pct} onSave={(n) => run(() => projectsApi.update(id, { discount_pct: n }))} />
       </div>
 
       <h2>Piezas <span class="muted">({totalPieces} en total)</span></h2>
@@ -254,9 +255,12 @@ export function ProjectView({ id }: { id: string }) {
         })}
 
         <div class="total">
-          <div class="kv"><span>Tableros</span><span>{fmt(boardsCost)} €</span></div>
-          <div class="kv"><span>Cantos</span><span>{fmt(edgeCost)} €</span></div>
-          <div class="kv big"><span>Total material (sin IVA)</span><span>{fmt(boardsCost + edgeCost)} €</span></div>
+          <div class="kv"><span>Tableros (tarifa)</span><span>{fmt(boardsCost)} €</span></div>
+          <div class="kv"><span>Cantos (tarifa)</span><span>{fmt(edgeCost)} €</span></div>
+          {project.discount_pct > 0 && (
+            <div class="kv"><span>Descuento {fmt(project.discount_pct)} %</span><span>−{fmt((boardsCost + edgeCost) * project.discount_pct / 100)} €</span></div>
+          )}
+          <div class="kv big"><span>Total material (sin IVA)</span><span>{fmt((boardsCost + edgeCost) * (1 - project.discount_pct / 100))} €</span></div>
         </div>
         <p class="muted">Tableros calculados colocando las piezas (disco {project.kerf_mm} mm, refilado {project.trim_mm} mm por lado). El desperdicio (%) solo se usa en la estimación por superficie.</p>
       </div>

@@ -22,6 +22,7 @@ export interface Project {
   edge_margin_pct: number;
   kerf_mm: number; // grosor del disco de corte
   trim_mm: number; // refilado de cada borde del tablero
+  discount_pct: number; // descuento sobre la tarifa (tableros y cantos)
   created_at: string;
   updated_at: string;
 }

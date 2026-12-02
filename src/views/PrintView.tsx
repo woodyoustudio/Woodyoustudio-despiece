@@ -135,7 +135,7 @@ export function PrintView({ id }: { id: string }) {
       )}
 
       <p class="grand">
-        Tableros {fmt(boardsCost)} € + cantos {fmt(edgeCost)} € = <strong>Total material {fmt(boardsCost + edgeCost)} € (sin IVA)</strong>
+        Tableros {fmt(boardsCost)} € + cantos {fmt(edgeCost)} €{project.discount_pct > 0 && <> − descuento {fmt(project.discount_pct)} % ({fmt((boardsCost + edgeCost) * project.discount_pct / 100)} €)</>} = <strong>Total material {fmt((boardsCost + edgeCost) * (1 - project.discount_pct / 100))} € (sin IVA)</strong>
       </p>
       <p class="legend">Tableros calculados colocando las piezas (disco {project.kerf_mm} mm, refilado {project.trim_mm} mm por lado).</p>
 
