@@ -17,7 +17,7 @@ function PrintCuts({ board, layout, kerf, trim }: { board: Board; layout: BoardL
   return (
     <>
       <p class="cuts-title">Cortes en orden</p>
-      <ol class="cuts">{steps.map((st) => <li key={st.n}>{st.text}</li>)}</ol>
+      <ol class="cuts">{steps.map((st) => <li key={st.n}>☐ {st.text}</li>)}</ol>
     </>
   );
 }

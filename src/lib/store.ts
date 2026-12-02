@@ -160,4 +160,10 @@ export const pieces = {
     check(await supabase.from('despiece_pieces').delete().eq('id', id));
     await touch(projectId);
   },
+  /** Pasa a otro formato de tablero todas las piezas del proyecto que usan alguno de `fromIds`. */
+  setBoard: async (projectId: string, fromIds: string[], toId: string) => {
+    await guard();
+    check(await supabase.from('despiece_pieces').update({ board_id: toId }).eq('project_id', projectId).in('board_id', fromIds));
+    await touch(projectId);
+  },
 };

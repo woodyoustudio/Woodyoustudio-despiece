@@ -3,6 +3,7 @@ import { boards as boardsApi, edgings as edgingsApi, pieces as piecesApi, projec
 import { edgeTotals, materialTotals, pieceEdgeMeters } from '../lib/calc';
 import { optimize } from '../lib/optimizer';
 import { cutSequence } from '../lib/cuts';
+import { compareFormats } from '../lib/compare';
 import { CutDiagram } from './CutDiagram';
 import type { BoardLayout } from '../lib/optimizer';
 import type { Board, Edging, Piece, Project } from '../lib/types';
@@ -18,16 +19,64 @@ const EDGE_SIDES: ['edge_l1' | 'edge_l2' | 'edge_w1' | 'edge_w2', string][] = [
   ['edge_w2', 'Corto 2'],
 ];
 
-/** Lista de cortes en orden de un tablero (plegable). */
-export function CutList({ board, layout, kerf, trim }: { board: Board; layout: BoardLayout; kerf: number; trim: number }) {
+function hashText(t: string) {
+  let h = 5381;
+  for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+/** Lista de cortes en orden de un tablero (plegable), con casilla "hecho" en cada corte.
+ *  Las marcas se guardan en este aparato (sirven también sin internet). Si cambias las piezas, se reinician. */
+export function CutList({ board, layout, kerf, trim, projectId }: { board: Board; layout: BoardLayout; kerf: number; trim: number; projectId: string }) {
   const steps = cutSequence(layout, board, { kerf, trim });
+  const storageKey = steps ? `despiece-done:${projectId}:${layout.boardId}-${layout.index}:${hashText(steps.map((x) => x.text).join('|'))}` : '';
+  const [done, setDone] = useState<number[]>([]);
+
+  useEffect(() => {
+    if (!storageKey) return;
+    try { setDone(JSON.parse(localStorage.getItem(storageKey) ?? '[]')); } catch { setDone([]); }
+  }, [storageKey]);
+
   if (!steps) return null;
+  const toggle = (n: number) => {
+    const next = done.includes(n) ? done.filter((x) => x !== n) : [...done, n];
+    setDone(next);
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* sin espacio: no pasa nada */ }
+  };
+  const doneCount = steps.filter((st) => done.includes(st.n)).length;
+
   return (
     <details class="cutlist">
-      <summary>Lista de cortes ({steps.length})</summary>
-      <ol>{steps.map((st) => <li key={st.n}>{st.text}</li>)}</ol>
+      <summary>Lista de cortes ({doneCount}/{steps.length} hechos)</summary>
+      <ol>
+        {steps.map((st) => (
+          <li key={st.n} class={done.includes(st.n) ? 'done' : ''}>
+            <label class="stepcheck">
+              <input type="checkbox" checked={done.includes(st.n)} onChange={() => toggle(st.n)} />
+              <span>{st.text}</span>
+            </label>
+          </li>
+        ))}
+      </ol>
+      {doneCount > 0 && <button class="link" onClick={() => { setDone([]); try { localStorage.removeItem(storageKey); } catch { /* nada */ } }}>Desmarcar todo</button>}
     </details>
   );
+}
+
+/** Texto del pedido para el proveedor: tableros enteros y metros de canto (redondeados hacia arriba). */
+function buildOrder(name: string, mats: ReturnType<typeof materialTotals>, totals: ReturnType<typeof edgeTotals>, boards: Board[], edgings: Edging[]) {
+  const lines: string[] = [];
+  const boardLines = mats.flatMap((m) => {
+    const b = boards.find((x) => x.id === m.boardId);
+    return b ? [`- ${m.boardsNeeded} × ${b.material} ${b.thickness_mm} mm (${b.length_mm}×${b.width_mm})`] : [];
+  });
+  const edgeLines = totals.flatMap((t) => {
+    const g = edgings.find((x) => x.id === t.edgingId);
+    return g ? [`- ${g.name}: ${Math.ceil(t.withMargin - 1e-9)} m`] : [];
+  });
+  if (boardLines.length) lines.push('Tableros:', ...boardLines);
+  if (edgeLines.length) lines.push(...(lines.length ? [''] : []), 'Cantos:', ...edgeLines);
+  return { empty: lines.length === 0, text: [`Pedido · ${name}`, '', ...lines].join('\n') };
 }
 
 export const boardLabel = (b: Board) => `${b.material} ${b.thickness_mm} mm`;
@@ -39,6 +88,7 @@ export function ProjectView({ id }: { id: string }) {
   const [edgings, setEdgings] = useState<Edging[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
 
   async function reload() {
     try {
@@ -81,6 +131,8 @@ export function ProjectView({ id }: { id: string }) {
   const totals = edgeTotals(list, project.edge_margin_pct);
   const opt = optimize(list, boards, { kerf: project.kerf_mm, trim: project.trim_mm });
   const mats = materialTotals(list, boards, project.waste_pct, opt.countByBoard);
+  const formatGroups = compareFormats(list, boards, { kerf: project.kerf_mm, trim: project.trim_mm });
+  const orderText = buildOrder(project.name, mats, totals, boards, edgings);
   const boardsCost = mats.reduce((n, m) => n + m.cost, 0);
   const edgeCost = totals.reduce((n, t) => n + t.withMargin * (edgings.find((g) => g.id === t.edgingId)?.price_per_m ?? 0), 0);
 
@@ -88,7 +140,10 @@ export function ProjectView({ id }: { id: string }) {
     <>
       <div class="barrow">
         <a class="back" href="#/">← Mis despieces</a>
-        <a class="btnlink" href={`#/p/${id}/imprimir`}>Imprimir / PDF</a>
+        <div class="btns">
+          <a class="btnlink" href={`#/p/${id}/etiquetas`}>Etiquetas</a>
+          <a class="btnlink" href={`#/p/${id}/imprimir`}>Imprimir / PDF</a>
+        </div>
       </div>
       <div class="card">
         <TextInput label="Nombre del proyecto" value={project.name} onSave={(v) => run(() => projectsApi.update(id, { name: v }))} />
@@ -206,6 +261,64 @@ export function ProjectView({ id }: { id: string }) {
         <p class="muted">Tableros calculados colocando las piezas (disco {project.kerf_mm} mm, refilado {project.trim_mm} mm por lado). El desperdicio (%) solo se usa en la estimación por superficie.</p>
       </div>
 
+      {formatGroups.length > 0 && (
+        <>
+          <h2>Formatos de tablero</h2>
+          {formatGroups.map((g) => (
+            <div class="card" key={g.key}>
+              <strong>{g.label}</strong>
+              <table class="sum fmt">
+                <thead><tr><th>Formato</th><th class="r">Tableros</th><th class="r">Coste</th><th class="r">Aprov.</th></tr></thead>
+                <tbody>
+                  {g.options.map((o) => (
+                    <tr key={o.board.id} class={g.best?.board.id === o.board.id ? 'best' : ''}>
+                      <td>{o.board.length_mm}×{o.board.width_mm}{g.usedBoardIds.includes(o.board.id) ? ' (en uso)' : ''}</td>
+                      {o.unfit > 0
+                        ? <td class="r error" colSpan={3}>{o.unfit === 1 ? 'Una pieza no cabe' : `${o.unfit} piezas no caben`}</td>
+                        : <><td class="r">{o.count}</td><td class="r">{o.board.price > 0 ? `${fmt(o.cost)} €` : 'sin precio'}</td><td class="r">{Math.round(o.utilization * 100)} %</td></>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {g.best && !(g.usedBoardIds.length === 1 && g.usedBoardIds[0] === g.best.board.id) && (
+                <>
+                  <p class="muted">
+                    {g.best.cost < g.currentCost - 0.005
+                      ? `Con ${g.best.board.length_mm}×${g.best.board.width_mm} ahorras ${fmt(g.currentCost - g.best.cost)} € (${fmt(g.currentCost)} → ${fmt(g.best.cost)} €).`
+                      : `El formato más barato es ${g.best.board.length_mm}×${g.best.board.width_mm} (${fmt(g.best.cost)} €).`}
+                  </p>
+                  <button onClick={() => confirm(`¿Pasar todas las piezas de ${g.label} al formato ${g.best!.board.length_mm}×${g.best!.board.width_mm}?`) &&
+                    run(() => piecesApi.setBoard(id, g.boardIds, g.best!.board.id))}>
+                    Usar {g.best.board.length_mm}×{g.best.board.width_mm}
+                  </button>
+                </>
+              )}
+              {g.best && g.usedBoardIds.length === 1 && g.usedBoardIds[0] === g.best.board.id && (
+                <p class="muted">Ya usas el formato más barato.</p>
+              )}
+              {!g.best && <p class="muted">Pon precio a los formatos en «Materiales» para saber cuál compensa.</p>}
+            </div>
+          ))}
+        </>
+      )}
+
+      <h2>Pedido</h2>
+      <div class="card">
+        {orderText.empty
+          ? <p class="muted">Añade piezas con material para preparar el pedido.</p>
+          : (
+            <>
+              <pre class="order">{orderText.text}</pre>
+              <div class="actions">
+                <button onClick={async () => {
+                  try { await navigator.clipboard.writeText(orderText.text); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setError('No se pudo copiar.'); }
+                }}>{copied ? '¡Copiado!' : 'Copiar'}</button>
+                <a class="btnlink wa" href={`https://wa.me/?text=${encodeURIComponent(orderText.text)}`} target="_blank" rel="noopener">WhatsApp</a>
+              </div>
+            </>
+          )}
+      </div>
+
       <h2>Cortes por tablero</h2>
       {opt.unplaced.map((u) => (
         <p class="error" key={u.num}>Pieza {u.num}{u.name ? ` (${u.name})` : ''}: {u.reason}. No se ha colocado.</p>
@@ -219,7 +332,7 @@ export function ProjectView({ id }: { id: string }) {
               <p class="diag-title"><strong>{boardLabel(b)} · tablero {l.index}</strong><br />
                 <span class="muted">{l.placements.length} piezas · aprovechado {Math.round(l.utilization * 100)} %</span></p>
               <CutDiagram board={b} layout={l} trim={project.trim_mm} uid={`${l.boardId}-${l.index}`} />
-              <CutList board={b} layout={l} kerf={project.kerf_mm} trim={project.trim_mm} />
+              <CutList board={b} layout={l} kerf={project.kerf_mm} trim={project.trim_mm} projectId={id} />
             </div>
           );
         })}
