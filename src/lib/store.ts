@@ -109,6 +109,29 @@ export const projects = {
     guard();
     return check(await supabase.from('despiece_projects').delete().eq('id', id));
   },
+  /** Copia un despiece entero (ajustes y todas sus piezas). Devuelve el nuevo. */
+  duplicate: async (id: string): Promise<Project> => {
+    guard();
+    const src = check(await supabase.from('despiece_projects').select('*').eq('id', id).single()) as Project;
+    const srcPieces = check(
+      await supabase.from('despiece_pieces').select('*').eq('project_id', id).order('position').order('created_at'),
+    ) as Piece[];
+    const { id: _id, created_at: _c, updated_at: _u, ...settings } = src;
+    const copy = check(
+      await supabase.from('despiece_projects')
+        .insert({ ...settings, name: `${src.name} (copia)`, project_date: new Date().toISOString().slice(0, 10) })
+        .select().single(),
+    ) as Project;
+    if (srcPieces.length) {
+      const rows = srcPieces.map(({ id: _pid, project_id: _pp, ...rest }) => ({ ...rest, project_id: copy.id }));
+      const res = await supabase.from('despiece_pieces').insert(rows);
+      if (res.error) {
+        await supabase.from('despiece_projects').delete().eq('id', copy.id); // no dejar una copia a medias
+        check(res);
+      }
+    }
+    return copy;
+  },
 };
 
 const touch = (projectId: string) =>

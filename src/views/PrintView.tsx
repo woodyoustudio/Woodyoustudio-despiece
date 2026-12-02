@@ -2,12 +2,25 @@ import { useEffect, useState } from 'preact/hooks';
 import { boards as boardsApi, edgings as edgingsApi, pieces as piecesApi, projects as projectsApi } from '../lib/store';
 import { edgeTotals, materialTotals, pieceEdgeMeters } from '../lib/calc';
 import { optimize } from '../lib/optimizer';
+import { cutSequence } from '../lib/cuts';
 import { CutDiagram } from './CutDiagram';
+import type { BoardLayout } from '../lib/optimizer';
 import type { Board, Edging, Piece, Project } from '../lib/types';
 
 const fmt = (n: number) => n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtDate = (d: string) => d.split('-').reverse().join('/');
 const num = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+
+function PrintCuts({ board, layout, kerf, trim }: { board: Board; layout: BoardLayout; kerf: number; trim: number }) {
+  const steps = cutSequence(layout, board, { kerf, trim });
+  if (!steps) return null;
+  return (
+    <>
+      <p class="cuts-title">Cortes en orden</p>
+      <ol class="cuts">{steps.map((st) => <li key={st.n}>{st.text}</li>)}</ol>
+    </>
+  );
+}
 
 function edgeText(p: Piece) {
   const parts = [p.edge_l1 && 'L1', p.edge_l2 && 'L2', p.edge_w1 && 'C1', p.edge_w2 && 'C2'].filter(Boolean);
@@ -138,6 +151,7 @@ export function PrintView({ id }: { id: string }) {
               <p class="diag-title"><strong>{b.material} {b.thickness_mm} mm · tablero {l.index}</strong><br />
                 <span class="legend">{b.length_mm}×{b.width_mm} · {l.placements.length} piezas · aprovechado {Math.round(l.utilization * 100)} %</span></p>
               <CutDiagram board={b} layout={l} trim={project.trim_mm} uid={`p-${l.boardId}-${l.index}`} />
+              <PrintCuts board={b} layout={l} kerf={project.kerf_mm} trim={project.trim_mm} />
             </div>
           );
         })}

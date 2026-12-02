@@ -2,7 +2,9 @@ import { useEffect, useState } from 'preact/hooks';
 import { boards as boardsApi, edgings as edgingsApi, pieces as piecesApi, projects as projectsApi } from '../lib/store';
 import { edgeTotals, materialTotals, pieceEdgeMeters } from '../lib/calc';
 import { optimize } from '../lib/optimizer';
+import { cutSequence } from '../lib/cuts';
 import { CutDiagram } from './CutDiagram';
+import type { BoardLayout } from '../lib/optimizer';
 import type { Board, Edging, Piece, Project } from '../lib/types';
 import { NumInput, TextInput } from './fields';
 
@@ -15,6 +17,18 @@ const EDGE_SIDES: ['edge_l1' | 'edge_l2' | 'edge_w1' | 'edge_w2', string][] = [
   ['edge_w1', 'Corto 1'],
   ['edge_w2', 'Corto 2'],
 ];
+
+/** Lista de cortes en orden de un tablero (plegable). */
+export function CutList({ board, layout, kerf, trim }: { board: Board; layout: BoardLayout; kerf: number; trim: number }) {
+  const steps = cutSequence(layout, board, { kerf, trim });
+  if (!steps) return null;
+  return (
+    <details class="cutlist">
+      <summary>Lista de cortes ({steps.length})</summary>
+      <ol>{steps.map((st) => <li key={st.n}>{st.text}</li>)}</ol>
+    </details>
+  );
+}
 
 export const boardLabel = (b: Board) => `${b.material} ${b.thickness_mm} mm`;
 
@@ -205,6 +219,7 @@ export function ProjectView({ id }: { id: string }) {
               <p class="diag-title"><strong>{boardLabel(b)} · tablero {l.index}</strong><br />
                 <span class="muted">{l.placements.length} piezas · aprovechado {Math.round(l.utilization * 100)} %</span></p>
               <CutDiagram board={b} layout={l} trim={project.trim_mm} uid={`${l.boardId}-${l.index}`} />
+              <CutList board={b} layout={l} kerf={project.kerf_mm} trim={project.trim_mm} />
             </div>
           );
         })}
@@ -212,6 +227,13 @@ export function ProjectView({ id }: { id: string }) {
       {opt.layouts.length > 0 && (
         <p class="muted">El tablero se dibuja en vertical y las líneas onduladas son la veta (a lo largo del tablero, de arriba abajo). Las piezas lisas no llevan veta; ↻ = girada. El número es el de la pieza en la lista. La línea de puntos marca el refilado.</p>
       )}
+
+      <button class="wide dup" onClick={() => run(async () => {
+        const copy = await projectsApi.duplicate(id);
+        location.hash = `#/p/${copy.id}`;
+      })}>
+        Duplicar este despiece
+      </button>
 
       <button class="danger wide" onClick={() => confirm(`¿Borrar el despiece «${project.name}» y todas sus piezas?`) &&
         run(async () => { await projectsApi.remove(id); location.hash = '#/'; })}>
