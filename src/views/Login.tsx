@@ -1,5 +1,7 @@
 import { useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase';
+import { t } from '../lib/i18n';
+import { LangSwitch } from './LangSwitch';
 
 export function Login() {
   const [email, setEmail] = useState('');
@@ -12,24 +14,25 @@ export function Login() {
     setBusy(true);
     setError('');
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setError('Correo o contraseña incorrectos.');
+    if (error) setError(t('Correo o contraseña incorrectos.'));
     setBusy(false);
   }
 
   return (
     <form class="card login" onSubmit={submit}>
-      <h1>Despiece</h1>
+      <div class="login-lang"><LangSwitch /></div>
+      <h1>{t('Despiece')}</h1>
       <p class="muted">Woodyou Studio</p>
-      <label>Correo
+      <label>{t('Correo')}
         <input type="email" required autoComplete="username" value={email}
           onInput={(e) => setEmail((e.target as HTMLInputElement).value)} />
       </label>
-      <label>Contraseña
+      <label>{t('Contraseña')}
         <input type="password" required autoComplete="current-password" value={password}
           onInput={(e) => setPassword((e.target as HTMLInputElement).value)} />
       </label>
       {error && <p class="error">{error}</p>}
-      <button class="primary" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
+      <button class="primary" disabled={busy}>{busy ? t('Entrando…') : t('Entrar')}</button>
     </form>
   );
 }

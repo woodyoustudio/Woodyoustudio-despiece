@@ -1,5 +1,6 @@
 import type { Board } from '../lib/types';
 import type { BoardLayout } from '../lib/optimizer';
+import { t } from '../lib/i18n';
 
 const n1 = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
 
@@ -15,7 +16,7 @@ export function CutDiagram({ board, layout, trim, uid }: { board: Board; layout:
 
   return (
     <svg class="cut" viewBox={`0 0 ${W} ${L}`} role="img"
-      aria-label={`Tablero ${layout.index}: ${layout.placements.length} piezas`}>
+      aria-label={t('Tablero {i}: {n} piezas', { i: layout.index, n: layout.placements.length })}>
       <defs>
         <pattern id={pid} patternUnits="userSpaceOnUse" patternTransform="rotate(90)" width={unit * 14} height={unit * 3.2}>
           <path d={`M0 ${unit * 0.8} C ${unit * 3.5} ${unit * 0.1}, ${unit * 9} ${unit * 1.5}, ${unit * 14} ${unit * 0.8}`}

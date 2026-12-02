@@ -9,6 +9,8 @@ import { Projects } from './views/Projects';
 import { ProjectView } from './views/ProjectView';
 import { PrintView } from './views/PrintView';
 import { LabelsView } from './views/LabelsView';
+import { LangSwitch } from './views/LangSwitch';
+import { t, useLang } from './lib/i18n';
 
 function useHash() {
   const [hash, setHash] = useState(location.hash || '#/');
@@ -48,7 +50,13 @@ function hasStoredSession(): boolean {
   } catch { return false; }
 }
 
+// El idioma se aplica a toda la app: al cambiarlo, la app se vuelve a dibujar entera.
 export function App() {
+  const lang = useLang();
+  return <AppInner key={lang} />;
+}
+
+function AppInner() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const hash = useHash();
@@ -71,7 +79,7 @@ export function App() {
     if (online && ready && !session && hasStoredSession()) location.reload();
   }, [online]);
 
-  if (!ready) return <p class="center muted">Cargando…</p>;
+  if (!ready) return <p class="center muted">{t('Cargando…')}</p>;
   const offlineReadOnly = !session && !online && hasStoredSession();
   if (!session && !offlineReadOnly) return <Login />;
 
@@ -86,13 +94,16 @@ export function App() {
   return (
     <div class="shell">
       <header class="top">
-        <strong>Despiece · Woodyou Studio</strong>
-        <button class="link" onClick={async () => { clearCache(); await supabase.auth.signOut(); }}>Salir</button>
+        <strong>{t('Despiece · Woodyou Studio')}</strong>
+        <span class="hdr-right">
+          <LangSwitch />
+          <button class="link" onClick={async () => { clearCache(); await supabase.auth.signOut(); }}>{t('Salir')}</button>
+        </span>
       </header>
-      {!online && <p class="offline">Sin conexión · solo puedes consultar lo último que abriste. No se guardan cambios.</p>}
+      {!online && <p class="offline">{t('Sin conexión · solo puedes consultar lo último que abriste. No se guardan cambios.')}</p>}
       <nav class="tabs">
-        <a href="#/" class={!inMaterials ? 'on' : ''}>Despieces</a>
-        <a href="#/materiales" class={inMaterials ? 'on' : ''}>Materiales</a>
+        <a href="#/" class={!inMaterials ? 'on' : ''}>{t('Despieces')}</a>
+        <a href="#/materiales" class={inMaterials ? 'on' : ''}>{t('Materiales')}</a>
       </nav>
       <main>
         {inMaterials ? <Materials /> : project ? <ProjectView id={project[1]} /> : <Projects />}

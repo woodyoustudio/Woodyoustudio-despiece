@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { boards as boardsApi, edgings as edgingsApi, pieces as piecesApi, projects as projectsApi } from '../lib/store';
 import { optimize } from '../lib/optimizer';
 import type { Board, Edging, Piece, Project } from '../lib/types';
+import { errMsg, t } from '../lib/i18n';
 
 const n1 = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
 
@@ -36,11 +37,11 @@ export function LabelsView({ id }: { id: string }) {
   useEffect(() => {
     Promise.all([projectsApi.get(id), piecesApi.list(id), boardsApi.list(), edgingsApi.list()])
       .then(([p, pcs, bs, es]) => { setProject(p); setPieces(pcs); setBoards(bs); setEdgings(es); })
-      .catch((e) => setError((e as Error).message));
+      .catch((e) => setError(errMsg(e)));
   }, [id]);
 
   if (error) return <p class="error">{error}</p>;
-  if (!project) return <p class="muted">Cargando…</p>;
+  if (!project) return <p class="muted">{t('Cargando…')}</p>;
 
   // En qué tablero cae cada unidad de cada pieza (según la colocación calculada).
   const opt = optimize(pieces, boards, { kerf: project.kerf_mm, trim: project.trim_mm });
@@ -56,18 +57,18 @@ export function LabelsView({ id }: { id: string }) {
   return (
     <div class="print">
       <div class="noprint bar">
-        <a class="back" href={`#/p/${id}`}>← Volver al despiece</a>
-        <button class="primary" onClick={() => window.print()}>Imprimir etiquetas</button>
+        <a class="back" href={`#/p/${id}`}>{t('← Volver al despiece')}</a>
+        <button class="primary" onClick={() => window.print()}>{t('Imprimir etiquetas')}</button>
       </div>
       <div class="noprint opts">
-        <label class="field">Etiquetas por fila
+        <label class="field">{t('Etiquetas por fila')}
           <select value={String(cols)} onChange={(e) => setCols(Number((e.target as HTMLSelectElement).value))}>
-            <option value="2">2 (grandes)</option>
-            <option value="3">3 (medianas)</option>
-            <option value="4">4 (pequeñas)</option>
+            <option value="2">{t('2 (grandes)')}</option>
+            <option value="3">{t('3 (medianas)')}</option>
+            <option value="4">{t('4 (pequeñas)')}</option>
           </select>
         </label>
-        <p class="muted">En el dibujo: L1 arriba, L2 abajo, C1 a la izquierda, C2 a la derecha. La línea gruesa es el lado con canto. {labels.length} etiquetas.</p>
+        <p class="muted">{t('En el dibujo: L1 arriba, L2 abajo, C1 a la izquierda, C2 a la derecha. La línea gruesa es el lado con canto. {n} etiquetas.', { n: labels.length })}</p>
       </div>
 
       <div class="labels" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
@@ -84,10 +85,10 @@ export function LabelsView({ id }: { id: string }) {
               <div class="l-size">{n1(p.length_mm)} × {n1(p.width_mm)}</div>
               <Mini p={p} />
               <div class="l-meta">
-                {b ? `${b.material} ${b.thickness_mm} mm` : 'Sin material'}{p.grain ? ' · veta ↔' : ''}
+                {b ? `${b.material} ${b.thickness_mm} mm` : t('Sin material')}{p.grain ? t(' · veta ↔') : ''}
               </div>
               <div class="l-meta">
-                {hasEdge ? `Canto: ${g?.name ?? '¿tipo?'}` : 'Sin canto'}{slot ? ` · Tablero ${slot.index}` : ''}
+                {hasEdge ? t('Canto: {name}', { name: g?.name ?? t('¿tipo?') }) : t('Sin canto')}{slot ? t(' · Tablero {i}', { i: slot.index }) : ''}
               </div>
               <div class="l-proj">{project.name}</div>
             </div>

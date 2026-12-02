@@ -6,13 +6,15 @@
 // En el dibujo el tablero está en vertical: x es "de arriba abajo" e y es "de izquierda a derecha".
 import type { Board } from './types';
 import type { BoardLayout, Placement } from './optimizer';
+import { t } from './i18n';
 
 export interface CutStep {
   n: number; // nº de corte
-  text: string; // frase lista para leer
+  text: string; // frase lista para leer (en el idioma actual)
+  sig: string; // identificador que no depende del idioma (para recordar los cortes marcados)
 }
 
-interface Region { name: string; x0: number; x1: number; y0: number; y1: number }
+interface Region { letter: string; x0: number; x1: number; y0: number; y1: number }
 
 const EPS = 1e-6;
 const mm = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
@@ -27,19 +29,28 @@ export function cutSequence(layout: BoardLayout, board: Board, opts: { kerf: num
   const W = board.length_mm - 2 * trim;
   const H = board.width_mm - 2 * trim;
   const steps: CutStep[] = [];
-  const add = (text: string) => steps.push({ n: steps.length + 1, text });
+  const add = (text: string, sig: string) => steps.push({ n: steps.length + 1, text, sig });
 
-  if (trim > 0) add(`Refila ${mm(trim)} mm en los 4 lados del tablero. Queda de ${mm(W)} × ${mm(H)} mm (largo × ancho). Las medidas siguientes se cuentan desde los bordes ya refilados.`);
+  if (trim > 0) {
+    add(t('Refila {trim} mm en los 4 lados del tablero. Queda de {w} × {h} mm (largo × ancho). Las medidas siguientes se cuentan desde los bordes ya refilados.', { trim: mm(trim), w: mm(W), h: mm(H) }), `trim:${trim}`);
+  }
 
   let letter = 0;
   const queue: { region: Region; pieces: Placement[] }[] = [
-    { region: { name: 'tablero', x0: 0, x1: W + kerf, y0: 0, y1: H + kerf }, pieces: layout.placements },
+    { region: { letter: '', x0: 0, x1: W + kerf, y0: 0, y1: H + kerf }, pieces: layout.placements },
   ];
 
+  // nombre de una región: sujeto ("tira A") y lugar ("en la tira A")
+  const subject = (r: Region) => (r.letter ? t('tira {l}', { l: r.letter }) : t('tablero'));
+  const where = (r: Region) => (r.letter ? t('en la tira {l}', { l: r.letter }) : t('en el tablero'));
   // tamaño real de una región (sin el disco que la rodea)
   const dims = (r: Region) => `${mm(r.x1 - r.x0 - kerf)} × ${mm(r.y1 - r.y0 - kerf)}`;
   const pieceLabel = (p: Placement) =>
-    `pieza ${p.num}${p.name ? ` (${p.name})` : ''}, ${p.rotated ? `${mm(p.h)} × ${mm(p.w)}` : `${mm(p.w)} × ${mm(p.h)}`}`;
+    t('pieza {n}{name}, {dims}', {
+      n: p.num,
+      name: p.name ? ` (${p.name})` : '',
+      dims: p.rotated ? `${mm(p.h)} × ${mm(p.w)}` : `${mm(p.w)} × ${mm(p.h)}`,
+    });
 
   let guard = 0;
   while (queue.length) {
@@ -76,22 +87,25 @@ export function cutSequence(layout: BoardLayout, board: Board, opts: { kerf: num
     const leftPieces = pieces.filter((p) => p[key] + p[size] <= cut!.c + EPS);
     const rightPieces = pieces.filter((p) => p[key] >= cut!.c + kerf - EPS);
     const a: Region = first
-      ? { name: `tira ${letterName(letter++)}`, x0: r.x0, x1: cut.c + kerf, y0: r.y0, y1: r.y1 }
-      : { name: `tira ${letterName(letter++)}`, x0: r.x0, x1: r.x1, y0: r.y0, y1: cut.c + kerf };
+      ? { letter: letterName(letter++), x0: r.x0, x1: cut.c + kerf, y0: r.y0, y1: r.y1 }
+      : { letter: letterName(letter++), x0: r.x0, x1: r.x1, y0: r.y0, y1: cut.c + kerf };
     const b: Region = first
-      ? { name: `tira ${letterName(letter++)}`, x0: cut.c + kerf, x1: r.x1, y0: r.y0, y1: r.y1 }
-      : { name: `tira ${letterName(letter++)}`, x0: r.x0, x1: r.x1, y0: cut.c + kerf, y1: r.y1 };
+      ? { letter: letterName(letter++), x0: cut.c + kerf, x1: r.x1, y0: r.y0, y1: r.y1 }
+      : { letter: letterName(letter++), x0: r.x0, x1: r.x1, y0: cut.c + kerf, y1: r.y1 };
 
     const d = cut.c - (first ? r.x0 : r.y0);
     const how = first
-      ? `Corte a lo ancho, a ${mm(d)} mm del borde de arriba`
-      : `Corte a lo largo, a ${mm(d)} mm del borde izquierdo`;
+      ? t('Corte a lo ancho, a {d} mm del borde de arriba', { d: mm(d) })
+      : t('Corte a lo largo, a {d} mm del borde izquierdo', { d: mm(d) });
     const describe = (reg: Region, ps: Placement[]) =>
-      ps.length === 0 ? `${reg.name} = retal, ${dims(reg)}`
+      ps.length === 0 ? t('{name} = retal, {dims}', { name: subject(reg), dims: dims(reg) })
         : ps.length === 1 && Math.abs(ps[0].x + ps[0].w + kerf - reg.x1) < EPS && Math.abs(ps[0].y + ps[0].h + kerf - reg.y1) < EPS
-          ? `${reg.name} = ${pieceLabel(ps[0])}`
-          : `${reg.name} (${dims(reg)}) con ${ps.length} ${ps.length === 1 ? 'pieza' : 'piezas'}`;
-    add(`${how}, en ${r.name} (${dims(r)}). Salen: ${describe(a, leftPieces)}; ${describe(b, rightPieces)}.`);
+          ? t('{name} = {piece}', { name: subject(reg), piece: pieceLabel(ps[0]) })
+          : t(ps.length === 1 ? '{name} ({dims}) con 1 pieza' : '{name} ({dims}) con {n} piezas', { name: subject(reg), dims: dims(reg), n: ps.length });
+    add(
+      t('{how}, {where} ({dims}). Salen: {a}; {b}.', { how, where: where(r), dims: dims(r), a: describe(a, leftPieces), b: describe(b, rightPieces) }),
+      `${first ? 'x' : 'y'}:${d}:${dims(r)}:${leftPieces.map((p) => p.num).join(',')}|${rightPieces.map((p) => p.num).join(',')}`,
+    );
 
     queue.push({ region: a, pieces: leftPieces }, { region: b, pieces: rightPieces });
   }

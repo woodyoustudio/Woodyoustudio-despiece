@@ -6,6 +6,7 @@ import { cutSequence } from '../lib/cuts';
 import { CutDiagram } from './CutDiagram';
 import type { BoardLayout } from '../lib/optimizer';
 import type { Board, Edging, Piece, Project } from '../lib/types';
+import { errMsg, t } from '../lib/i18n';
 
 const fmt = (n: number) => n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtDate = (d: string) => d.split('-').reverse().join('/');
@@ -16,7 +17,7 @@ function PrintCuts({ board, layout, kerf, trim }: { board: Board; layout: BoardL
   if (!steps) return null;
   return (
     <>
-      <p class="cuts-title">Cortes en orden</p>
+      <p class="cuts-title">{t('Cortes en orden')}</p>
       <ol class="cuts">{steps.map((st) => <li key={st.n}>☐ {st.text}</li>)}</ol>
     </>
   );
@@ -38,15 +39,15 @@ export function PrintView({ id }: { id: string }) {
   useEffect(() => {
     Promise.all([projectsApi.get(id), piecesApi.list(id), boardsApi.list(), edgingsApi.list()])
       .then(([p, pcs, bs, es]) => { setProject(p); setPieces(pcs); setBoards(bs); setEdgings(es); })
-      .catch((e) => setError((e as Error).message));
+      .catch((e) => setError(errMsg(e)));
   }, [id]);
 
   if (error) return <p class="error">{error}</p>;
-  if (!project) return <p class="muted">Cargando…</p>;
+  if (!project) return <p class="muted">{t('Cargando…')}</p>;
 
   const boardName = (bid: string | null) => {
     const b = boards.find((x) => x.id === bid);
-    return b ? `${b.material} ${b.thickness_mm} mm` : 'Sin material';
+    return b ? `${b.material} ${b.thickness_mm} mm` : t('Sin material');
   };
   const edgingName = (eid: string | null) => edgings.find((g) => g.id === eid)?.name ?? '';
 
@@ -58,25 +59,25 @@ export function PrintView({ id }: { id: string }) {
   const edges = edgeTotals(pieces, project.edge_margin_pct);
   const priceOf = (eid: string | null) => edgings.find((g) => g.id === eid)?.price_per_m ?? 0;
   const boardsCost = mats.reduce((n, m) => n + m.cost, 0);
-  const edgeCost = edges.reduce((n, t) => n + t.withMargin * priceOf(t.edgingId), 0);
+  const edgeCost = edges.reduce((n, et) => n + et.withMargin * priceOf(et.edgingId), 0);
 
   return (
     <div class="print">
       <div class="noprint bar">
-        <a class="back" href={`#/p/${id}`}>← Volver al despiece</a>
-        <button class="primary" onClick={() => window.print()}>Imprimir / Guardar PDF</button>
+        <a class="back" href={`#/p/${id}`}>{t('← Volver al despiece')}</a>
+        <button class="primary" onClick={() => window.print()}>{t('Imprimir / Guardar PDF')}</button>
       </div>
 
       <h1>{project.name}</h1>
       <p class="meta">
-        {project.client && <>Cliente: <strong>{project.client}</strong> · </>}
-        Fecha: {fmtDate(project.project_date)} · Woodyou Studio
+        {project.client && <>{t('Cliente')}: <strong>{project.client}</strong> · </>}
+        {t('Fecha')}: {fmtDate(project.project_date)} · Woodyou Studio
       </p>
 
-      <h3>Piezas</h3>
+      <h3>{t('Piezas')}</h3>
       <table class="ptable">
         <thead>
-          <tr><th>N.º</th><th>Pieza</th><th class="r">Largo</th><th class="r">Ancho</th><th class="r">Ud.</th><th>Material</th><th>Veta</th><th>Cantos</th><th>Tipo canto</th></tr>
+          <tr><th>{t('N.º')}</th><th>{t('Pieza')}</th><th class="r">{t('Largo')}</th><th class="r">{t('Ancho')}</th><th class="r">{t('Ud.')}</th><th>{t('Material')}</th><th>{t('Veta')}</th><th>{t('Cantos')}</th><th>{t('Tipo canto')}</th></tr>
         </thead>
         <tbody>
           {sorted.map((p, i) => (
@@ -87,18 +88,18 @@ export function PrintView({ id }: { id: string }) {
               <td class="r">{num(p.width_mm)}</td>
               <td class="r">{p.qty}</td>
               <td>{boardName(p.board_id)}</td>
-              <td>{p.grain ? 'Sí' : 'No'}</td>
+              <td>{p.grain ? t('Sí') : t('No')}</td>
               <td>{edgeText(p)}</td>
               <td>{pieceEdgeMeters(p) > 0 ? edgingName(p.edging_id) : ''}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p class="legend">Medidas en mm. L = lado largo, C = lado corto. Veta «Sí» = no se puede girar la pieza.</p>
+      <p class="legend">{t('Medidas en mm. L = lado largo, C = lado corto. Veta «Sí» = no se puede girar la pieza.')}</p>
 
-      <h3>Material</h3>
+      <h3>{t('Material')}</h3>
       <table class="ptable">
-        <thead><tr><th>Material</th><th class="r">m² piezas</th><th class="r">m² con {project.waste_pct}%</th><th class="r">Tableros</th><th class="r">Coste</th></tr></thead>
+        <thead><tr><th>{t('Material')}</th><th class="r">{t('m² piezas')}</th><th class="r">{t('m² con {p}%', { p: project.waste_pct })}</th><th class="r">{t('Tableros')}</th><th class="r">{t('Coste')}</th></tr></thead>
         <tbody>
           {mats.map((m) => {
             const b = boards.find((x) => x.id === m.boardId);
@@ -117,16 +118,16 @@ export function PrintView({ id }: { id: string }) {
 
       {edges.length > 0 && (
         <>
-          <h3>Cantos</h3>
+          <h3>{t('Cantos')}</h3>
           <table class="ptable">
-            <thead><tr><th>Canto</th><th class="r">Exacto</th><th class="r">Con {project.edge_margin_pct}%</th><th class="r">Coste</th></tr></thead>
+            <thead><tr><th>{t('Canto')}</th><th class="r">{t('Exacto')}</th><th class="r">{t('Con {p}%', { p: project.edge_margin_pct })}</th><th class="r">{t('Coste')}</th></tr></thead>
             <tbody>
-              {edges.map((t) => (
-                <tr key={t.edgingId ?? 'none'}>
-                  <td>{edgingName(t.edgingId) || 'Sin tipo elegido'}</td>
-                  <td class="r">{fmt(t.net)} m</td>
-                  <td class="r">{fmt(t.withMargin)} m</td>
-                  <td class="r">{t.edgingId ? `${fmt(t.withMargin * priceOf(t.edgingId))} €` : '—'}</td>
+              {edges.map((et) => (
+                <tr key={et.edgingId ?? 'none'}>
+                  <td>{edgingName(et.edgingId) || t('Sin tipo elegido')}</td>
+                  <td class="r">{fmt(et.net)} m</td>
+                  <td class="r">{fmt(et.withMargin)} m</td>
+                  <td class="r">{et.edgingId ? `${fmt(et.withMargin * priceOf(et.edgingId))} €` : '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -135,28 +136,28 @@ export function PrintView({ id }: { id: string }) {
       )}
 
       <p class="grand">
-        Tableros {fmt(boardsCost)} € + cantos {fmt(edgeCost)} €{project.discount_pct > 0 && <> − descuento {fmt(project.discount_pct)} % ({fmt((boardsCost + edgeCost) * project.discount_pct / 100)} €)</>} = <strong>Total material {fmt((boardsCost + edgeCost) * (1 - project.discount_pct / 100))} € (sin IVA)</strong>
+        {t('Tableros')} {fmt(boardsCost)} € + {t('cantos')} {fmt(edgeCost)} €{project.discount_pct > 0 && <> − {t('descuento')} {fmt(project.discount_pct)} % ({fmt((boardsCost + edgeCost) * project.discount_pct / 100)} €)</>} = <strong>{t('Total material')} {fmt((boardsCost + edgeCost) * (1 - project.discount_pct / 100))} € ({t('sin IVA')})</strong>
       </p>
-      <p class="legend">Tableros calculados colocando las piezas (disco {project.kerf_mm} mm, refilado {project.trim_mm} mm por lado).</p>
+      <p class="legend">{t('Tableros calculados colocando las piezas (disco {kerf} mm, refilado {trim} mm por lado).', { kerf: project.kerf_mm, trim: project.trim_mm })}</p>
 
       {opt.unplaced.map((u) => (
-        <p class="error" key={u.num}>Pieza {u.num}{u.name ? ` (${u.name})` : ''}: {u.reason}. No se ha colocado.</p>
+        <p class="error" key={u.num}>{t('Pieza {n}{name}: {reason}. No se ha colocado.', { n: u.num, name: u.name ? ` (${u.name})` : '', reason: t(u.reason) })}</p>
       ))}
-      {opt.layouts.length > 0 && <h3 class="newpage">Cortes por tablero</h3>}
+      {opt.layouts.length > 0 && <h3 class="newpage">{t('Cortes por tablero')}</h3>}
       <div class="diags">
         {opt.layouts.map((l) => {
           const b = boards.find((x) => x.id === l.boardId)!;
           return (
             <div class="diag" key={`${l.boardId}-${l.index}`}>
-              <p class="diag-title"><strong>{b.material} {b.thickness_mm} mm · tablero {l.index}</strong><br />
-                <span class="legend">{b.length_mm}×{b.width_mm} · {l.placements.length} piezas · aprovechado {Math.round(l.utilization * 100)} %</span></p>
+              <p class="diag-title"><strong>{b.material} {b.thickness_mm} mm · {t('tablero {i}', { i: l.index })}</strong><br />
+                <span class="legend">{b.length_mm}×{b.width_mm} · {t('{n} piezas · aprovechado {p} %', { n: l.placements.length, p: Math.round(l.utilization * 100) })}</span></p>
               <CutDiagram board={b} layout={l} trim={project.trim_mm} uid={`p-${l.boardId}-${l.index}`} />
               <PrintCuts board={b} layout={l} kerf={project.kerf_mm} trim={project.trim_mm} />
             </div>
           );
         })}
       </div>
-      {opt.layouts.length > 0 && <p class="legend">Tablero en vertical; líneas onduladas = veta (a lo largo del tablero, de arriba abajo). Piezas lisas = sin veta. ↻ = pieza girada. El número es el de la tabla de piezas. Línea de puntos = refilado.</p>}
+      {opt.layouts.length > 0 && <p class="legend">{t('Tablero en vertical; líneas onduladas = veta (a lo largo del tablero, de arriba abajo). Piezas lisas = sin veta. ↻ = pieza girada. El número es el de la tabla de piezas. Línea de puntos = refilado.')}</p>}
     </div>
   );
 }
