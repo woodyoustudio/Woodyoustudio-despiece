@@ -1,15 +1,17 @@
 // Capa de guardado de datos. Toda la app habla con la base de datos SOLO desde aquí,
 // así cambiar de sitio (o conectar el CRM) no obliga a tocar las pantallas.
 import { supabase } from './supabase';
+import { reallyOnline } from './connection';
 import type { Board, Edging, Piece, Project } from './types';
 
 export const OFFLINE_MSG = 'Sin conexión: no se ha podido guardar. Sin internet la app es solo de lectura.';
-const NETWORK_ERROR = /failed to fetch|load failed|network/i;
+const NETWORK_ERROR = /failed to fetch|load failed|networkerror when attempting|network request failed/i;
+export const SERVER_MSG = 'No se pudo conectar con el servidor. Recarga la página o inténtalo en un momento.';
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) {
-    const offline = NETWORK_ERROR.test(res.error.message) || (typeof navigator !== 'undefined' && !navigator.onLine);
-    throw new Error(offline ? OFFLINE_MSG : res.error.message);
+    if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error(OFFLINE_MSG);
+    throw new Error(NETWORK_ERROR.test(res.error.message) ? SERVER_MSG : res.error.message);
   }
   return res.data as T;
 }
@@ -36,41 +38,42 @@ export function clearCache() {
 
 /** Lee de internet y guarda copia; si no hay conexión, devuelve la última copia guardada. */
 async function cachedRead<T>(key: string, read: () => Promise<T>): Promise<T> {
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+  if (!(await reallyOnline())) {
     const cached = loadCache<T>(key);
-    if (cached !== undefined) return cached; // sin internet: directo a la copia, sin esperar
+    if (cached !== undefined) return cached; // sin internet de verdad: directo a la copia, sin esperar
+    throw new Error(OFFLINE_MSG);
   }
   try {
     const value = await read();
     saveCache(key, value);
     return value;
   } catch (e) {
-    if ((e as Error).message === OFFLINE_MSG) {
+    if ((e as Error).message === OFFLINE_MSG || (e as Error).message === SERVER_MSG) {
       const cached = loadCache<T>(key);
-      if (cached !== undefined) return cached;
+      if (cached !== undefined) return cached; // la lectura falló: se enseña lo último guardado
     }
     throw e;
   }
 }
 
 /** Sin internet no se intenta escribir: avisa al momento (renovar la sesión sin conexión tardaría mucho). */
-function guard() {
-  if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error(OFFLINE_MSG);
+async function guard() {
+  if (!(await reallyOnline())) throw new Error(OFFLINE_MSG);
 }
 
 export const boards = {
   list: (): Promise<Board[]> =>
     cachedRead('boards', async () => check(await supabase.from('despiece_boards').select('*').order('material').order('thickness_mm'))),
   add: async (b: Omit<Board, 'id'>) => {
-    guard();
+    await guard();
     return check(await supabase.from('despiece_boards').insert(b).select().single());
   },
   update: async (id: string, b: Partial<Omit<Board, 'id'>>) => {
-    guard();
+    await guard();
     return check(await supabase.from('despiece_boards').update(b).eq('id', id).select().single());
   },
   remove: async (id: string) => {
-    guard();
+    await guard();
     return check(await supabase.from('despiece_boards').delete().eq('id', id));
   },
 };
@@ -79,15 +82,15 @@ export const edgings = {
   list: (): Promise<Edging[]> =>
     cachedRead('edgings', async () => check(await supabase.from('despiece_edgings').select('*').order('name'))),
   add: async (e: Omit<Edging, 'id'>) => {
-    guard();
+    await guard();
     return check(await supabase.from('despiece_edgings').insert(e).select().single());
   },
   update: async (id: string, e: Partial<Omit<Edging, 'id'>>) => {
-    guard();
+    await guard();
     return check(await supabase.from('despiece_edgings').update(e).eq('id', id).select().single());
   },
   remove: async (id: string) => {
-    guard();
+    await guard();
     return check(await supabase.from('despiece_edgings').delete().eq('id', id));
   },
 };
@@ -98,20 +101,20 @@ export const projects = {
   get: (id: string): Promise<Project> =>
     cachedRead(`project:${id}`, async () => check(await supabase.from('despiece_projects').select('*').eq('id', id).single())),
   add: async (p: Pick<Project, 'name' | 'client' | 'project_date'>): Promise<Project> => {
-    guard();
+    await guard();
     return check(await supabase.from('despiece_projects').insert(p).select().single());
   },
   update: async (id: string, p: Partial<Omit<Project, 'id'>>) => {
-    guard();
+    await guard();
     return check(await supabase.from('despiece_projects').update({ ...p, updated_at: new Date().toISOString() }).eq('id', id));
   },
   remove: async (id: string) => {
-    guard();
+    await guard();
     return check(await supabase.from('despiece_projects').delete().eq('id', id));
   },
   /** Copia un despiece entero (ajustes y todas sus piezas). Devuelve el nuevo. */
   duplicate: async (id: string): Promise<Project> => {
-    guard();
+    await guard();
     const src = check(await supabase.from('despiece_projects').select('*').eq('id', id).single()) as Project;
     const srcPieces = check(
       await supabase.from('despiece_pieces').select('*').eq('project_id', id).order('position').order('created_at'),
@@ -142,18 +145,18 @@ export const pieces = {
     cachedRead(`pieces:${projectId}`, async () =>
       check(await supabase.from('despiece_pieces').select('*').eq('project_id', projectId).order('position').order('created_at'))),
   add: async (p: Partial<Piece> & { project_id: string; length_mm: number; width_mm: number }): Promise<Piece> => {
-    guard();
+    await guard();
     const r = check(await supabase.from('despiece_pieces').insert(p).select().single()) as Piece;
     await touch(p.project_id);
     return r;
   },
   update: async (id: string, projectId: string, p: Partial<Omit<Piece, 'id' | 'project_id'>>) => {
-    guard();
+    await guard();
     check(await supabase.from('despiece_pieces').update(p).eq('id', id));
     await touch(projectId);
   },
   remove: async (id: string, projectId: string) => {
-    guard();
+    await guard();
     check(await supabase.from('despiece_pieces').delete().eq('id', id));
     await touch(projectId);
   },

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './lib/supabase';
 import { clearCache } from './lib/store';
+import { ping } from './lib/connection';
 import { Login } from './views/Login';
 import { Materials } from './views/Materials';
 import { Projects } from './views/Projects';
@@ -18,14 +19,22 @@ function useHash() {
   return hash;
 }
 
+// "Sin conexión" solo se muestra si una petición real a la base de datos falla.
 function useOnline() {
-  const [online, setOnline] = useState(navigator.onLine);
+  const [online, setOnline] = useState(true);
   useEffect(() => {
-    const on = () => setOnline(true);
-    const off = () => setOnline(false);
-    window.addEventListener('online', on);
-    window.addEventListener('offline', off);
-    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+    let alive = true;
+    const check = async () => {
+      const ok = navigator.onLine ? true : await ping();
+      if (alive) setOnline(ok);
+    };
+    check();
+    const onOnline = () => check();
+    const onOffline = () => check();
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    const timer = setInterval(() => { if (!navigator.onLine) check(); }, 10000); // por si vuelve sin avisar
+    return () => { alive = false; clearInterval(timer); window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline); };
   }, []);
   return online;
 }
@@ -46,7 +55,7 @@ export function App() {
 
   useEffect(() => {
     // Sin internet, renovar una sesión caducada reintenta durante mucho rato: no se espera.
-    const giveUp = navigator.onLine ? undefined : setTimeout(() => setReady(true), 800);
+    const giveUp = navigator.onLine ? undefined : setTimeout(() => setReady(true), 1500);
     supabase.auth.getSession().then(({ data }) => {
       clearTimeout(giveUp);
       setSession(data.session);
