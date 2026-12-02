@@ -36,17 +36,25 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  // Páginas: primero internet (para tener siempre la última versión); sin internet, la guardada.
+  // Páginas: primero internet (para tener siempre la última versión). Si la red es lenta, o está bloqueada
+  // y la petición se queda colgada, a los 3,5 s se abre la copia guardada: la app funciona igual,
+  // porque los datos viajan por otro camino (la base de datos).
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
+    event.respondWith((async () => {
+      const cached = await caches.match('/', { ignoreVary: true });
+      const network = fetch(req).then((res) => {
+        const isPage = res.ok && (res.headers.get('content-type') || '').includes('text/html');
+        if (isPage) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put('/', copy));
-          return res;
-        })
-        .catch(() => caches.match('/', { ignoreVary: true }).then((r) => r || Response.error())),
-    );
+        }
+        return res;
+      });
+      if (!cached) return network;
+      event.waitUntil(network.catch(() => undefined)); // que la actualización termine aunque ya se haya abierto la copia
+      const slow = new Promise((resolve) => setTimeout(() => resolve(cached), 3500));
+      return Promise.race([network.catch(() => cached), slow]);
+    })());
     return;
   }
 
