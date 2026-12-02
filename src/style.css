@@ -76,3 +76,5 @@ svg.cut { width:100%; height:auto; display:block; max-width:460px; margin:0 auto
   .diags { grid-template-columns:1fr 1fr; gap:10mm; }
   svg.cut { max-width:none; }
 }
+.offline { background:#fff4d6; border:1px solid #e8c48a; border-radius:8px; padding:10px 12px; font-size:14px; margin:8px 0; }
+@media print { .offline { display:none; } }
