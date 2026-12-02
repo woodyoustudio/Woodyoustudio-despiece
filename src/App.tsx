@@ -64,7 +64,9 @@ function AppInner() {
 
   useEffect(() => {
     // Sin internet, renovar una sesión caducada reintenta durante mucho rato: no se espera.
-    const giveUp = navigator.onLine ? undefined : setTimeout(() => setReady(true), 1500);
+    // Si la sesión tarda demasiado en comprobarse (servidor lento o sin respuesta), se enseña la pantalla de entrada
+    // en lugar de quedarse en «Cargando…» para siempre; si la sesión llega después, la app aparece sola.
+    const giveUp = setTimeout(() => setReady(true), navigator.onLine ? 8000 : 1500);
     supabase.auth.getSession().then(({ data }) => {
       clearTimeout(giveUp);
       setSession(data.session);
